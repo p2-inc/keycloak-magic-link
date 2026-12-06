@@ -29,6 +29,18 @@ import org.keycloak.util.JsonSerialization;
 
 class CloudflareTurnstileTest {
 
+  private static final String TEST_SECRET = "1x0000000000000000000000000000000AA";
+  private static final String DUMMY_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
+  private static final String TEST_SUCCESS =
+      """
+      {
+        "success": true,
+        "challenge_ts": "2022-02-28T15:14:30.096Z",
+        "hostname": "example.com",
+        "error-codes": []
+      }
+      """;
+
   @Test
   void completeConfigIsConfigured() {
     assertTrue(CloudflareTurnstile.isTurnstileCaptchaConfigured(completeConfig()));
@@ -117,6 +129,39 @@ class CloudflareTurnstileTest {
   }
 
   @Test
+  void acceptedTestTokenPassesWithoutAnAction() throws Exception {
+    KeycloakSession session = mock(KeycloakSession.class);
+    stubSiteverify(session, 200, TEST_SUCCESS);
+
+    assertTrue(CloudflareTurnstile.validate(testConfig(), DUMMY_TOKEN, "127.0.0.1", session));
+  }
+
+  @Test
+  void testResponseWithoutActionFailsWithAProductionSecret() throws Exception {
+    KeycloakSession session = mock(KeycloakSession.class);
+    stubSiteverify(session, 200, TEST_SUCCESS);
+
+    assertFalse(CloudflareTurnstile.validate(config(), DUMMY_TOKEN, "127.0.0.1", session));
+  }
+
+  @Test
+  void testResponseWithoutActionFailsWithAnotherToken() throws Exception {
+    KeycloakSession session = mock(KeycloakSession.class);
+    stubSiteverify(session, 200, TEST_SUCCESS);
+
+    assertFalse(CloudflareTurnstile.validate(testConfig(), "token", "127.0.0.1", session));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{\"success\":false}", "{\"success\":true,\"action\":\"register\"}"})
+  void testSecretStillRejectsFailedVerificationOrADifferentAction(String reply) throws Exception {
+    KeycloakSession session = mock(KeycloakSession.class);
+    stubSiteverify(session, 200, reply);
+
+    assertFalse(CloudflareTurnstile.validate(testConfig(), DUMMY_TOKEN, "127.0.0.1", session));
+  }
+
+  @Test
   void siteverifyErrorStatusFails() throws Exception {
     KeycloakSession session = mock(KeycloakSession.class);
     stubSiteverify(session, 500, "");
@@ -174,5 +219,11 @@ class CloudflareTurnstileTest {
 
   private static CloudflareTurnstile.Config config() {
     return CloudflareTurnstile.readConfig(completeConfig().getConfig());
+  }
+
+  private static CloudflareTurnstile.Config testConfig() {
+    Map<String, String> config = completeConfig().getConfig();
+    config.put(CF_SITE_SECRET, TEST_SECRET);
+    return CloudflareTurnstile.readConfig(config);
   }
 }
