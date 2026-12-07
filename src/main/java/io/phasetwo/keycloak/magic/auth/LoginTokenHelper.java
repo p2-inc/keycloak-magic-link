@@ -13,10 +13,13 @@ import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_USER_ID;
 import io.phasetwo.keycloak.magic.auth.token.LoginTokenKeys;
 import io.phasetwo.keycloak.magic.auth.token.StatelessLoginToken;
 import jakarta.ws.rs.core.Response;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import lombok.extern.jbosslog.JBossLog;
 import org.keycloak.authentication.AuthenticationFlowContext;
 import org.keycloak.authentication.AuthenticationFlowError;
@@ -780,6 +783,24 @@ class LoginTokenHelper {
   }
 
   /**
+   * The levels to record for a token of {@code tokenLevel}, ascending, so that the last one
+   * recorded, the token's own, is left as the level of the running login.
+   *
+   * <p>Lower levels are included only when the flow has a condition for them. Keycloak stops
+   * reading the level map of a session at the first level it finds no condition for, so an entry
+   * for an unconfigured level would hide every level above it.
+   */
+  static List<Integer> levelsToRecord(int tokenLevel, Set<Integer> configuredLevels) {
+    List<Integer> levels =
+        configuredLevels.stream()
+            .filter(level -> level < tokenLevel)
+            .sorted()
+            .collect(Collectors.toCollection(ArrayList::new));
+    levels.add(tokenLevel);
+    return levels;
+  }
+
+  /**
    * Sets the authenticated user on the context, applies optional email-verification / LOA /
    * remember-me from the token notes, and calls {@code context.success()}. Assumes a redemption
    * has already been claimed via {@link #reserveUse}.
@@ -795,9 +816,20 @@ class LoginTokenHelper {
 
     Integer loaLevel = resolveLoaLevel(context, notes);
     if (loaLevel != null) {
-      new AcrStore(context.getSession(), context.getAuthenticationSession())
-          .setLevelAuthenticated(loaLevel);
-      log.debugf("[LT] LOA %d set for user '%s'", loaLevel, user.getId());
+      // Keycloak's LoA condition looks up exactly its own level in the level map; a higher level
+      // does not stand in for a lower one. A flow with a condition for level 1 and one for level 2
+      // would therefore prompt a user who came in with a level 2 token, because level 1 is
+      // missing. Record every level the flow has a condition for, up to the token's level. They
+      // must be in the map before it is copied to the user session below: nothing later in the
+      // flow gets its additions persisted when the LoA sub-flows are skipped.
+      AcrStore acrStore = new AcrStore(context.getSession(), context.getAuthenticationSession());
+      Set<Integer> configuredLevels =
+          LoAUtil.getLoaMaxAgesConfiguredInRealmFlow(
+                  context.getRealm(), context.getTopLevelFlow().getId())
+              .keySet();
+      List<Integer> levels = levelsToRecord(loaLevel, configuredLevels);
+      levels.forEach(acrStore::setLevelAuthenticated);
+      log.debugf("[LT] LOA levels %s set for user '%s'", levels, user.getId());
       // Persist LOA_MAP directly to the UserSession note.
       // ConditionalLoaAuthenticator.onTopFlowSuccess() normally does this, but may not be
       // invoked when the LOA conditional sub-flow is skipped (because login token already

@@ -114,6 +114,48 @@ class LoginTokenVerifierTest {
   }
 
   @Test
+  void theLevelsBelowTheTokensAreRecordedWithItIfTheFlowAsksForThem() {
+    // Keycloak's level condition accepts only an entry for exactly its own level. Without the
+    // level 1 entry a flow with a condition per level prompts a user who holds level 2.
+    flow.flowHasConditionsForLevels(1, 2);
+    flow.token(alice).put(LoginToken.KEY_LOA, "2");
+    flow.loginHint(TOKEN_ID);
+
+    verifier.authenticate(flow.context);
+
+    String levels = flow.userSessionNotes.get(Constants.LOA_MAP);
+    assertTrue(levels.contains("\"1\"") && levels.contains("\"2\""), "levels were " + levels);
+    // The token's own level stays the level of this login.
+    assertEquals("2", flow.authNotes.get(Constants.LEVEL_OF_AUTHENTICATION));
+  }
+
+  @Test
+  void aLevelTheFlowHasNoConditionForIsNotRecorded() {
+    // Keycloak stops reading a session's levels at the first one without a condition, so an
+    // entry for level 1 would hide level 2.
+    flow.flowHasConditionsForLevels(2);
+    flow.token(alice).put(LoginToken.KEY_LOA, "2");
+    flow.loginHint(TOKEN_ID);
+
+    verifier.authenticate(flow.context);
+
+    String levels = flow.userSessionNotes.get(Constants.LOA_MAP);
+    assertTrue(levels.contains("\"2\"") && !levels.contains("\"1\""), "levels were " + levels);
+  }
+
+  @Test
+  void aTokenNeverRecordsALevelAboveItsOwn() {
+    flow.flowHasConditionsForLevels(1, 2);
+    flow.token(alice).put(LoginToken.KEY_LOA, "1");
+    flow.loginHint(TOKEN_ID);
+
+    verifier.authenticate(flow.context);
+
+    String levels = flow.userSessionNotes.get(Constants.LOA_MAP);
+    assertTrue(levels.contains("\"1\"") && !levels.contains("\"2\""), "levels were " + levels);
+  }
+
+  @Test
   void aSingleUseTokenIsRejectedTheSecondTime() {
     flow.token(alice);
     flow.loginHint(TOKEN_ID);

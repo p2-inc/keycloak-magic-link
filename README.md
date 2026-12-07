@@ -474,7 +474,7 @@ Requires `manage-users` role (same as `/magic-link`).
 | `username` | Y* | | Username of the user. When provided, `force_create` is ignored. |
 | `client_id` | N | | Client ID the token is bound to. When set, redemption from any other client is rejected — this is always enforced. When omitted, an unbound ("universal") token is created that is only accepted by authenticator executions configured with **Client ID must match** = OFF (see [Client binding](#client-binding--universal-tokens)). |
 | `expiration_seconds` | N | 300 (5 min) | Token validity in seconds. Must be positive. A server-wide upper bound can be configured, see [Limiting the lifetime](#limiting-the-lifetime); a larger value is then rejected with `400`. |
-| `loa` | N | | Force the session to this LOA level, overriding the flow's Condition configuration. |
+| `loa` | N | | Force the session to this LOA level, overriding the flow's Condition configuration. The levels below it are recorded as well if the flow has a condition for them, see [Level of authentication in step-up flows](#level-of-authentication-in-step-up-flows). |
 | `remember_me` | N | false | Set the remember-me flag on the session. |
 | `force_create` | N | false | Create the user if they do not exist (email only). |
 | `max_uses` | N | | How often the token may be redeemed within its validity window: `0` = unlimited, `1` = single use, up to `10`. Values outside `0`–`10` are rejected with `400`. When omitted, `reusable` decides; with neither field sent the token is unlimited. A token whose uses are exhausted is treated like an expired one. |
@@ -584,6 +584,12 @@ A confirmation page is shown informing the user that they are currently signed i
 
 **Execution option "Always confirm user switch":**
 `confirm_user_switch` is chosen by whoever issues the token. To decide it for a flow instead, turn on **Always confirm user switch** in the settings of the `Login Token (with login_hint)` execution: the confirmation screen is then shown for every token, whatever its flag says. The option is off by default, so the token decides.
+
+### Level of authentication in step-up flows
+
+Keycloak's `Condition - Level of Authentication` accepts only a session entry for exactly its own level; a higher level does not stand in for a lower one. In a flow with one conditional sub-flow per level, a session that holds only level 2 is therefore prompted by the level 1 sub-flow.
+
+A login token records its own level and every lower level the flow has a condition for, and writes them to the user session. A token with `loa: 2` in a flow with conditions for level 1 and level 2 leaves both behind, so later logins by cookie with `acr_values=1`, `acr_values=2` or no requested level are not prompted. A lower level without a condition in the flow is not recorded: Keycloak stops reading a session's levels at the first one it finds no condition for, so such an entry would hide the levels above it. A token never records a level above its own.
 
 ### Confirming a login before the token is redeemed
 

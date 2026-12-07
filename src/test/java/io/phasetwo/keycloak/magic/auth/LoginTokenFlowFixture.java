@@ -17,7 +17,9 @@ import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -28,6 +30,8 @@ import org.keycloak.crypto.KeyStatus;
 import org.keycloak.crypto.KeyWrapper;
 import org.keycloak.forms.login.LoginFormsProvider;
 import org.keycloak.http.HttpRequest;
+import org.keycloak.models.AuthenticationExecutionModel;
+import org.keycloak.models.AuthenticationFlowModel;
 import org.keycloak.models.AuthenticatorConfigModel;
 import org.keycloak.models.ClientModel;
 import org.keycloak.models.KeyManager;
@@ -57,6 +61,7 @@ final class LoginTokenFlowFixture implements AutoCloseable {
   static final String REALM = "test";
   static final String CLIENT_ID = "app";
   static final String REDIRECT_URI = "https://app.example.com/callback";
+  static final String TOP_LEVEL_FLOW_ID = "top-level-flow-id";
   static final String TOKEN_ID = "5d3f0b1c-6f43-4f7e-9a51-0d3b8f5f2a10";
 
   final AuthenticationFlowContext context = mock(AuthenticationFlowContext.class);
@@ -82,6 +87,9 @@ final class LoginTokenFlowFixture implements AutoCloseable {
     when(context.getRealm()).thenReturn(realm);
     when(context.getAuthenticationSession()).thenReturn(authSession);
     when(context.form()).thenReturn(form);
+    AuthenticationFlowModel topLevelFlow = new AuthenticationFlowModel();
+    topLevelFlow.setId(TOP_LEVEL_FLOW_ID);
+    when(context.getTopLevelFlow()).thenReturn(topLevelFlow);
 
     HttpRequest request = mock(HttpRequest.class);
     when(request.getDecodedFormParameters()).thenReturn(formParameters);
@@ -222,6 +230,22 @@ final class LoginTokenFlowFixture implements AutoCloseable {
   /** The authorization request carried {@code login_hint=lt:<token>}. */
   void loginHint(String tokenId) {
     clientNotes.put(OIDCLoginProtocol.LOGIN_HINT_PARAM, LoginTokenHelper.RESUME_PREFIX + tokenId);
+  }
+
+  /** The flow asks for these levels of authentication, each in a conditional sub-flow. */
+  void flowHasConditionsForLevels(int... levels) {
+    List<AuthenticationExecutionModel> conditions = new ArrayList<>();
+    for (int level : levels) {
+      AuthenticatorConfigModel config = new AuthenticatorConfigModel();
+      config.setConfig(Map.of("loa-condition-level", String.valueOf(level), "loa-max-age", "300"));
+      when(realm.getAuthenticatorConfigById("condition-" + level)).thenReturn(config);
+      AuthenticationExecutionModel condition = new AuthenticationExecutionModel();
+      condition.setAuthenticator("conditional-level-of-authentication");
+      condition.setAuthenticatorConfig("condition-" + level);
+      conditions.add(condition);
+    }
+    when(realm.getAuthenticationExecutionsStream(TOP_LEVEL_FLOW_ID))
+        .thenAnswer(call -> conditions.stream());
   }
 
   void executionOption(String name, String value) {
