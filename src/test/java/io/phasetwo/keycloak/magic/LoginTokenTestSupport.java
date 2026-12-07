@@ -28,6 +28,13 @@ public final class LoginTokenTestSupport {
   public static final String LEGACY_OPTION_ENV =
       "KC_SPI_REALM_RESTAPI_EXTENSION__LOGIN_TOKEN__LEGACY";
 
+  /**
+   * Environment variable form of the SPI option {@code
+   * --spi-realm-restapi-extension--login-token--max-expiration-seconds}.
+   */
+  public static final String MAX_EXPIRATION_OPTION_ENV =
+      "KC_SPI_REALM_RESTAPI_EXTENSION__LOGIN_TOKEN__MAX_EXPIRATION_SECONDS";
+
   private LoginTokenTestSupport() {}
 
   /**

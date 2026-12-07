@@ -290,6 +290,19 @@
             <artifactId>jacoco-maven-plugin</artifactId>
             <version>${jacoco.version}</version>
             <executions>
+              <!--   measure the unit tests too: they run in the Maven JVM, not in the container  -->
+              <execution>
+                <id>prepare-agent</id>
+                <goals>
+                  <goal>prepare-agent</goal>
+                </goals>
+                <configuration>
+                  <destFile>${project.build.directory}/jacoco-report/jacoco-unit.exec</destFile>
+                  <includes>
+                    <include>io.phasetwo.keycloak.magic.*</include>
+                  </includes>
+                </configuration>
+              </execution>
               <execution>
                 <id>merge</id>
                 <phase>test</phase>

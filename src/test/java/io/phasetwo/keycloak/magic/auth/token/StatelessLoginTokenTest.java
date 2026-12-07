@@ -278,4 +278,40 @@ class StatelessLoginTokenTest {
           GeneralSecurityException.class, () -> cipher.doFinal(raw, offset, raw.length - offset));
     }
   }
+
+  @Test
+  void valuesOutsideTheCompactFormatAreRefused() {
+    SecretKey key = newKey();
+    long tooLate = 0x1_0000_0000L;
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> StatelessLoginToken.seal(key, REALM_ID, fullPayload().setExpiry(tooLate)));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> StatelessLoginToken.seal(key, REALM_ID, fullPayload().setExpiry(-1)));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> StatelessLoginToken.seal(key, REALM_ID, fullPayload().setIssuedAt(tooLate)));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> StatelessLoginToken.seal(key, REALM_ID, fullPayload().setLoa(128)));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> StatelessLoginToken.seal(key, REALM_ID, fullPayload().setLoa(-1)));
+  }
+
+  @Test
+  void aUserIdThatOnlyLooksLikeAUuidSurvivesTheRoundTrip() {
+    SecretKey key = newKey();
+    // 36 characters, but not a UUID, and a UUID in a spelling that is not the canonical one.
+    for (String userId :
+        List.of("zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz", "3B241101-E2BB-4255-8CAF-4136C566A962")) {
+      String token = StatelessLoginToken.seal(key, REALM_ID, fullPayload().setUserId(userId));
+
+      assertEquals(
+          userId,
+          StatelessLoginToken.open(List.of(key), REALM_ID, token).orElseThrow().getUserId());
+    }
+  }
 }

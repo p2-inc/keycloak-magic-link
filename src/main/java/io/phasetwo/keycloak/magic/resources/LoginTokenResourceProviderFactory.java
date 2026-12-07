@@ -23,7 +23,14 @@ public class LoginTokenResourceProviderFactory implements RealmResourceProviderF
    */
   static final String CONFIG_LEGACY = "legacy";
 
+  /**
+   * SPI option that caps {@code expiration_seconds}: a request for a longer lifetime is rejected
+   * with 400. Not set, or {@code 0}: no upper bound.
+   */
+  static final String CONFIG_MAX_EXPIRATION_SECONDS = "max-expiration-seconds";
+
   private boolean legacyFormat = true;
+  private long maxExpirationSeconds = 0;
 
   @Override
   public String getId() {
@@ -32,13 +39,17 @@ public class LoginTokenResourceProviderFactory implements RealmResourceProviderF
 
   @Override
   public LoginTokenResourceProvider create(KeycloakSession session) {
-    return new LoginTokenResourceProvider(session, legacyFormat);
+    return new LoginTokenResourceProvider(session, legacyFormat, maxExpirationSeconds);
   }
 
   @Override
   public void init(Config.Scope config) {
     legacyFormat = config.getBoolean(CONFIG_LEGACY, true);
+    maxExpirationSeconds = Math.max(0, config.getLong(CONFIG_MAX_EXPIRATION_SECONDS, 0L));
     log.infof("[LT] issuing login tokens in the %s format", legacyFormat ? "legacy" : "stateless");
+    if (maxExpirationSeconds > 0) {
+      log.infof("[LT] login tokens may be valid for at most %d seconds", maxExpirationSeconds);
+    }
   }
 
   @Override

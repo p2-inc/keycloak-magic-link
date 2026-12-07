@@ -70,7 +70,10 @@ public class LoginTokenVerifierFactory implements AuthenticatorFactory {
 
   @Override
   public List<ProviderConfigProperty> getConfigProperties() {
-    return List.of(LoginTokenHelper.requireClientBindingConfigProperty());
+    return List.of(
+        LoginTokenHelper.requireClientBindingConfigProperty(),
+        LoginTokenHelper.alwaysConfirmUserSwitchConfigProperty(),
+        LoginTokenHelper.confirmLoginConfigProperty());
   }
 
   @Override

@@ -408,6 +408,16 @@ The format of newly issued tokens is a **server setting**: the SPI option `legac
 
 As an environment variable the option is `KC_SPI_REALM_RESTAPI_EXTENSION__LOGIN_TOKEN__LEGACY`.
 
+#### Limiting the lifetime
+
+By default a caller may ask for any positive `expiration_seconds`. The SPI option `max-expiration-seconds` of the same realm resource sets an upper bound for the whole server:
+
+```
+--spi-realm-restapi-extension--login-token--max-expiration-seconds=604800
+```
+
+A request for a longer lifetime is rejected with `400`; it is not shortened silently, so a caller notices that its tokens would not live as long as it expects. Not set, or `0`, means no upper bound. The limit applies when a token is issued; tokens issued before it was set keep their lifetime. As an environment variable the option is `KC_SPI_REALM_RESTAPI_EXTENSION__LOGIN_TOKEN__MAX_EXPIRATION_SECONDS`.
+
 Callers of `POST /login-token` cannot choose the format; the request body has no field for it and callers do not need to change anything when the server is switched. The setting only decides what is **issued**. On redemption both formats are always accepted, whatever the setting, so tokens issued before a switch — in either direction — keep working until they expire.
 
 A stateless token is replaced by a **legacy token** — the request never fails because of the format — when it cannot be issued: the `login-token` provider exists but is disabled, or the payload does not fit into 255 characters, for example with a very long federated user id. Every such fallback is reported as an **error** in the server log (`[LT] stateless login token could not be issued …`), at most once per minute per node, with the number of occurrences since the last report. Alert on that message: while it appears, tokens are being stored in Infinispan again.
@@ -463,14 +473,14 @@ Requires `manage-users` role (same as `/magic-link`).
 | `email` | Y* | | Email address of the user. Mutually exclusive with `username`. |
 | `username` | Y* | | Username of the user. When provided, `force_create` is ignored. |
 | `client_id` | N | | Client ID the token is bound to. When set, redemption from any other client is rejected — this is always enforced. When omitted, an unbound ("universal") token is created that is only accepted by authenticator executions configured with **Client ID must match** = OFF (see [Client binding](#client-binding--universal-tokens)). |
-| `expiration_seconds` | N | 300 (5 min) | Token validity in seconds. |
+| `expiration_seconds` | N | 300 (5 min) | Token validity in seconds. Must be positive. A server-wide upper bound can be configured, see [Limiting the lifetime](#limiting-the-lifetime); a larger value is then rejected with `400`. |
 | `loa` | N | | Force the session to this LOA level, overriding the flow's Condition configuration. |
 | `remember_me` | N | false | Set the remember-me flag on the session. |
 | `force_create` | N | false | Create the user if they do not exist (email only). |
 | `max_uses` | N | | How often the token may be redeemed within its validity window: `0` = unlimited, `1` = single use, up to `10`. Values outside `0`–`10` are rejected with `400`. When omitted, `reusable` decides; with neither field sent the token is unlimited. A token whose uses are exhausted is treated like an expired one. |
 | `reusable` | N | true | Legacy form of `max_uses`, still accepted: `true` = unlimited, `false` (or an explicit `null`) = single use. Ignored when `max_uses` is set. |
 | `set_email_verified` | N | false | When `true`, marks the user's email as verified after the token is successfully validated. |
-| `confirm_user_switch` | N | false | Controls behaviour when a different user is already logged in on the device. When `false` (default), the existing session is silently logged out and the login token is processed automatically. When `true`, a confirmation screen is shown asking the user to approve the logout before continuing. |
+| `confirm_user_switch` | N | false | Controls behaviour when a different user is already logged in on the device. When `false` (default), the existing session is silently logged out and the login token is processed automatically. When `true`, a confirmation screen is shown asking the user to approve the logout before continuing. The execution option **Always confirm user switch** shows that screen for every token, see [User-switch behaviour](#user-switch-behaviour). |
 
 *One of `user_id`, `email`, or `username` is required. `user_id` takes precedence if multiple are provided.
 
@@ -571,6 +581,29 @@ The existing session cookies are silently expired and the browser is redirected 
 A confirmation page is shown informing the user that they are currently signed in on this device and asking whether they want to continue. Two options are presented:
 - **Sign out and continue** — performs the same automatic logout and redirect as the default behaviour.
 - **Cancel** — aborts the flow and redirects back to the client with `error=access_denied`.
+
+**Execution option "Always confirm user switch":**
+`confirm_user_switch` is chosen by whoever issues the token. To decide it for a flow instead, turn on **Always confirm user switch** in the settings of the `Login Token (with login_hint)` execution: the confirmation screen is then shown for every token, whatever its flag says. The option is off by default, so the token decides.
+
+### Confirming a login before the token is redeemed
+
+A login token signs in whoever opens the link. That is the point of it, and it has two consequences:
+
+- Somebody can send a link for *their own* account to another person. Opened in a browser where nobody is signed in, it signs that person in to the sender's account without any screen saying so (login CSRF). What they then enter or upload ends up in an account the sender controls.
+- Anything that opens the link redeems the token: mail security scanners, link previews, a prefetching browser. For a use-limited token that can use it up before the recipient clicks.
+
+The execution option **Confirm before login** of `Login Token (with login_hint)` addresses both. When it is on, a valid token first leads to a page that names the account ("You are about to sign in as …") with **Continue** and **Cancel**:
+
+- **Continue** — the token is verified again and redeemed; the flow goes on as usual.
+- **Cancel** — aborts the flow and redirects back to the client with `error=access_denied`.
+
+The page is shown before a use is counted. Declining it, or never answering it, leaves the token untouched.
+
+The option is **off by default**: a valid token is redeemed immediately, without a prompt. Leave it off for flows that must complete without user interaction, for example a handover from an app to the browser. Since the option belongs to the execution, a realm can run both kinds side by side: bind a flow with the option on to the clients whose links are sent by e-mail, and a flow with it off to the others.
+
+If a different user is signed in and the option is on, that session is never ended silently: the user-switch screen is shown whatever `confirm_user_switch` says, and the confirmation page follows after the sign-out. The user is asked twice in that case, once about leaving the current account and once about entering the other one.
+
+The form-based authenticator below has no such option: there the user typed the token in, which is the confirmation.
 
 ### Login Token (form-based)
 

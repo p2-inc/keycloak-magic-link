@@ -70,9 +70,31 @@ public class LoginTokenResource extends AbstractAdminResource {
 
   private final boolean legacyFormat;
 
+  /** Upper bound for {@code expiration_seconds}; {@code 0} means none. */
+  private final long maxExpirationSeconds;
+
   public LoginTokenResource(KeycloakSession session, boolean legacyFormat) {
+    this(session, legacyFormat, 0);
+  }
+
+  public LoginTokenResource(
+      KeycloakSession session, boolean legacyFormat, long maxExpirationSeconds) {
     super(session);
     this.legacyFormat = legacyFormat;
+    this.maxExpirationSeconds = maxExpirationSeconds;
+  }
+
+  /**
+   * @return the reason {@code expirationSeconds} is not acceptable, or {@code null} if it is
+   */
+  static String expirationError(long expirationSeconds, long maxExpirationSeconds) {
+    if (expirationSeconds <= 0) {
+      return "expiration_seconds must be positive";
+    }
+    if (maxExpirationSeconds > 0 && expirationSeconds > maxExpirationSeconds) {
+      return "expiration_seconds must not exceed " + maxExpirationSeconds;
+    }
+    return null;
   }
 
   @POST
@@ -91,8 +113,9 @@ public class LoginTokenResource extends AbstractAdminResource {
       throw new BadRequestException("user_id, email, or username is required");
     }
 
-    if (req.getExpirationSeconds() <= 0) {
-      throw new BadRequestException("expiration_seconds must be positive");
+    String expirationError = expirationError(req.getExpirationSeconds(), maxExpirationSeconds);
+    if (expirationError != null) {
+      throw new BadRequestException(expirationError);
     }
 
     int maxUses = resolveMaxUses(req);
