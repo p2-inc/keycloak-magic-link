@@ -41,6 +41,9 @@ public class CloudflareTurnstile {
       "https://challenges.cloudflare.com/turnstile/v0/siteverify";
   public static final String TURNSTILE_FAILED = "turnstile_failed";
 
+  private static final String ALWAYS_PASS_TEST_SECRET = "1x0000000000000000000000000000000AA";
+  private static final String DUMMY_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
+
   public static class Config {
     private final String siteKey;
     private final String secret;
@@ -227,7 +230,12 @@ public class CloudflareTurnstile {
     }
 
     boolean actionMatches = config.getAction().equals(assessment.getAction());
-    if (!assessment.isSuccess() || !actionMatches) {
+    // Siteverify omits action for the published test credentials.
+    boolean testResponseWithoutAction =
+        assessment.getAction() == null
+            && ALWAYS_PASS_TEST_SECRET.equals(config.getSecret())
+            && DUMMY_TOKEN.equals(turnstileResponse);
+    if (!assessment.isSuccess() || !(actionMatches || testResponseWithoutAction)) {
       log.warnf(
           "Turnstile verification rejected: success=%s error-codes=%s hostname=%s"
               + " action=%s expectedAction=%s ratelimited=%s",
