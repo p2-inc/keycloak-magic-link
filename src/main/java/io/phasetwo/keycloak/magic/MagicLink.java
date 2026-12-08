@@ -263,8 +263,10 @@ public final class MagicLink {
     // need to temporarily reset it
     RealmModel r = session.getContext().getRealm();
     log.debugf("realm %s session.context.realm %s", realm.getName(), r.getName());
-    // Because of the risk, throw an exception for master realm
-    if (Config.getAdminRealm().equals(realm.getName())) {
+    // Because of the risk, throw an exception for master realm, unless explicitly allowed.
+    // TODO: move this switch to SPI/provider config instead of an environment variable.
+    if (Config.getAdminRealm().equals(realm.getName())
+        && !Boolean.parseBoolean(System.getenv("MAGIC_LINK_ALLOW_ADMIN_REALM"))) {
       throw new IllegalStateException(
           String.format("Magic links not allowed for %s realm", Config.getAdminRealm()));
     }
