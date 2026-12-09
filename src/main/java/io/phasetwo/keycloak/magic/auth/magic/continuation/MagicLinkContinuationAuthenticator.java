@@ -69,6 +69,9 @@ public class MagicLinkContinuationAuthenticator extends UsernamePasswordForm {
       context.success();
     } else if (attemptedUsername == null) {
       super.authenticate(context);
+    } else if (MagicLink.isPassive(context)) {
+      log.debugf("Passive request, not sending a magic link to %s", attemptedUsername);
+      super.authenticate(context);
     } else {
       String sessionInitiated = context.getAuthenticationSession().getAuthNote(SESSION_INITIATED);
       if (StringUtil.isBlank(sessionInitiated)) {

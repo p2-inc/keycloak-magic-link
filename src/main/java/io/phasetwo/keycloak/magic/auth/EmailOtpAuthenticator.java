@@ -33,6 +33,12 @@ public class EmailOtpAuthenticator implements Authenticator {
 
   @Override
   public void authenticate(AuthenticationFlowContext context) {
+    if (MagicLink.isPassive(context)) {
+      log.debug("Passive request, not sending an OTP email");
+      context.challenge(
+          context.form().setExecution(context.getExecution().getId()).createForm("otp-form.ftl"));
+      return;
+    }
     challenge(context, null, false);
   }
 
