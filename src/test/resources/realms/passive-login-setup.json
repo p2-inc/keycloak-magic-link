@@ -1,0 +1,405 @@
+{
+  "realm": "passive-test-realm",
+  "displayName": "Passive Login Test Realm",
+  "enabled": true,
+  "loginWithEmailAllowed": true,
+  "organizationsEnabled": true,
+  "organizations": [
+    {
+      "name": "Acme",
+      "alias": "acme",
+      "enabled": true,
+      "domains": [
+        {
+          "name": "acme.example",
+          "verified": false
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "passive-test-client",
+      "name": "Passive Test Client",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost/callback"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "protocol": "openid-connect"
+    }
+  ],
+  "smtpServer": {
+    "host": "mailhog",
+    "port": 1025,
+    "from": "noreply@phasetwo.io",
+    "password": "**********",
+    "user": "username",
+    "auth": "true"
+  },
+  "authenticationFlows": [
+    {
+      "alias": "passive-magic-form",
+      "description": "cookie, organization, then ext-magic-form",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 1,
+          "flowAlias": "passive-magic-form organization",
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 2,
+          "flowAlias": "passive-magic-form forms",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "passive-magic-form organization",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "organization",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "passive-magic-form forms",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "ext-magic-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "passive-magic-form-config"
+        }
+      ]
+    },
+    {
+      "alias": "passive-magic-link-continuation",
+      "description": "cookie, organization, then magic-link-continuation-form",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 1,
+          "flowAlias": "passive-magic-link-continuation organization",
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 2,
+          "flowAlias": "passive-magic-link-continuation forms",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "passive-magic-link-continuation organization",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "organization",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "passive-magic-link-continuation forms",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "magic-link-continuation-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "passive-magic-link-continuation-config"
+        }
+      ]
+    },
+    {
+      "alias": "passive-activation-gate",
+      "description": "cookie, organization, then ext-auth-activation-gate",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 1,
+          "flowAlias": "passive-activation-gate organization",
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 2,
+          "flowAlias": "passive-activation-gate forms",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "passive-activation-gate organization",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "organization",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "passive-activation-gate forms",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "ext-auth-activation-gate",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "passive-activation-gate-config"
+        }
+      ]
+    },
+    {
+      "alias": "passive-email-otp",
+      "description": "cookie, organization, then ext-email-otp",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 1,
+          "flowAlias": "passive-email-otp organization",
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 2,
+          "flowAlias": "passive-email-otp forms",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "passive-email-otp organization",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "organization",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "passive-email-otp forms",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "ext-email-otp",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "passive-email-otp-config"
+        }
+      ]
+    },
+    {
+      "alias": "passive-active-org",
+      "description": "cookie, organization, then ext-magic-active-org",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 1,
+          "flowAlias": "passive-active-org organization",
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 2,
+          "flowAlias": "passive-active-org forms",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "passive-active-org organization",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "organization",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "passive-active-org forms",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "ext-magic-active-org",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "passive-active-org-config"
+        }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "passive-magic-form-config",
+      "config": {
+        "ext-magic-create-nonexistent-user": "true"
+      }
+    },
+    {
+      "alias": "passive-magic-link-continuation-config",
+      "config": {
+        "ext-magic-create-nonexistent-user": "false"
+      }
+    },
+    {
+      "alias": "passive-activation-gate-config",
+      "config": {}
+    },
+    {
+      "alias": "passive-email-otp-config",
+      "config": {
+        "ext-magic-create-nonexistent-user": "false"
+      }
+    },
+    {
+      "alias": "passive-active-org-config",
+      "config": {
+        "ext-magic-create-nonexistent-user": "false",
+        "ext-magic-org-id": "another-org-id",
+        "ext-magic-org-require-membership": "true"
+      }
+    }
+  ],
+  "browserFlow": "passive-magic-form",
+  "users": [
+    {
+      "username": "pending@phasetwo.io",
+      "enabled": true,
+      "emailVerified": false,
+      "email": "pending@phasetwo.io",
+      "firstName": "Pending",
+      "lastName": "User"
+    }
+  ]
+}

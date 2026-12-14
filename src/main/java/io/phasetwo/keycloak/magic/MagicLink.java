@@ -47,6 +47,7 @@ import org.keycloak.services.Urls;
 import org.keycloak.services.resources.LoginActionsService;
 import org.keycloak.services.resources.RealmsResource;
 import org.keycloak.sessions.AuthenticationSessionModel;
+import org.keycloak.util.TokenUtil;
 
 /** common utilities for Magic Link authentication, used by the authenticator and resource */
 @JBossLog
@@ -539,6 +540,19 @@ public final class MagicLink {
       }
     }
     return null;
+  }
+
+  /**
+   * Whether the current request is passive ({@code prompt=none}). Keycloak runs passive requests
+   * without telling the authenticators, and only turns a challenge into {@code login_required}
+   * after the authenticator returns, so authenticators must check this before any side effect
+   * (sending an email, creating a user). Same test as Keycloak's {@code AuthorizationEndpoint}.
+   * SAML {@code IsPassive} leaves no trace on the authentication session and is not detected.
+   */
+  public static boolean isPassive(AuthenticationFlowContext context) {
+    return TokenUtil.hasPrompt(
+        context.getAuthenticationSession().getClientNote(OIDCLoginProtocol.PROMPT_PARAM),
+        OIDCLoginProtocol.PROMPT_VALUE_NONE);
   }
 
   public static String trimToNull(final String s) {

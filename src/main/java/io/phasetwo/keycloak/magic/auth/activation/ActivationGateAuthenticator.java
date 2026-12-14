@@ -50,6 +50,9 @@ public final class ActivationGateAuthenticator extends UsernamePasswordForm {
     String attemptedUsername = MagicLink.getAttemptedUsername(context);
     if (attemptedUsername == null) {
       super.authenticate(context);
+    } else if (MagicLink.isPassive(context)) {
+      log.debugf("Passive request, not checking activation of %s", attemptedUsername);
+      super.authenticate(context);
     } else {
       log.debugf(
           "Found attempted username %s from previous authenticator, skipping login form",
