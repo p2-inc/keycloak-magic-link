@@ -73,6 +73,25 @@ public class EmailOtpSentInEmailTest extends AbstractMagicLinkWithMailhogTest {
     return results;
   }
 
+  /**
+   * The flow forwards unknown addresses to the Email OTP step, so the step's responses to wrong
+   * codes must not differ between an existing account and a non-existent one. Brute force
+   * protection is turned off so the realm's lockout doesn't end the run before the authenticator's
+   * own per-code limit is reached.
+   */
+  @TestFactory
+  @DisplayName("Email OTP responses do not reveal whether an account exists")
+  public List<DynamicContainer> testEmailOtpDoesNotRevealAccountExistence()
+      throws IOException, InterruptedException, TimeoutException {
+    final var testRealm = setupTestKeycloakInstance("/realms/email-otp-brute-force-setup.json");
+    final var realm = keycloak.realm(testRealm.getRealm());
+    final var rep = realm.toRepresentation();
+    rep.setBruteForceProtected(false);
+    realm.update(rep);
+    return runCypressTests(
+        "cypress/e2e/email-otp-enumeration.cy.ts", Map.of("MAILHOG_URL", "http://mailhog:8025"));
+  }
+
   private void assertTemporarilyDisabled(String realmName, String username) {
     final var realm = keycloak.realm(realmName);
     final var users = realm.users().search(username, true);
