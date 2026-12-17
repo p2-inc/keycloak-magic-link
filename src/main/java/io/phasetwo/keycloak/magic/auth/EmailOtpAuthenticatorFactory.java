@@ -1,6 +1,7 @@
 package io.phasetwo.keycloak.magic.auth;
 
 import static io.phasetwo.keycloak.magic.MagicLink.CREATE_NONEXISTENT_USER_CONFIG_PROPERTY;
+import static io.phasetwo.keycloak.magic.MagicLink.EMAIL_OTP_SHOW_CANCEL_CONFIG_PROPERTY;
 import static io.phasetwo.keycloak.magic.MagicLink.EMAIL_OTP_SUBJECT_WITH_CODE_CONFIG_PROPERTY;
 
 import com.google.auto.service.AutoService;
@@ -121,12 +122,22 @@ public class EmailOtpAuthenticatorFactory implements AuthenticatorFactory {
             + ".");
     maxResends.setDefaultValue(String.valueOf(EmailOtpAuthenticator.DEFAULT_MAX_RESENDS));
 
+    ProviderConfigProperty showCancel = new ProviderConfigProperty();
+    showCancel.setType(ProviderConfigProperty.BOOLEAN_TYPE);
+    showCancel.setName(EMAIL_OTP_SHOW_CANCEL_CONFIG_PROPERTY);
+    showCancel.setLabel("Show cancel button");
+    showCancel.setHelpText(
+        "Shows a Cancel button on the code form. Cancel ends the login and returns to the"
+            + " application with error=access_denied; it does not count as a failed attempt.");
+    showCancel.setDefaultValue(false);
+
     return List.of(
         createUser,
         subjectWithCode,
         maxAttempts,
         resendCooldown,
         maxResends,
+        showCancel,
         MagicLink.resetCredentialsOnVerifyProperty());
   }
 

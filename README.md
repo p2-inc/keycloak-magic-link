@@ -671,6 +671,8 @@ The authenticator has these settings:
 
 The limits are kept per login attempt (authentication session). A new code gets a fresh guess budget, so without realm brute-force detection one login attempt allows at most `max attempts × (1 + max resends)` guesses, 12 with the defaults. Refreshing the page or returning to the step does not send another email; only the resend button does, within the limits. Starting a new login starts new limits, so enable the realm's brute-force detection (and rate limiting in front of Keycloak) to limit attempts across logins.
 
+The code form has a Resend button. Turn on **Show cancel button** (`ext-magic-email-otp-show-cancel`, off by default) in the execution's settings to also show a Cancel button. Cancel ends the login and returns the user to the application's `redirect_uri` with `error=access_denied`. It doesn't count as a failed attempt for brute-force protection, and it also works while the user is locked out. With the setting off, the form and the authenticator behave as before. If your theme overrides `otp-form.ftl`, add the `<#if showCancel?? && showCancel>` block from the bundled template to show the button.
+
 Entering the correct code marks the user's email as verified and, the first time, resets the account's earlier credentials as described in [First email verification resets credentials](#first-email-verification-resets-credentials). This includes the password the user may have entered one step earlier in the same flow, if their email was not verified yet. The authenticator has the same **Reset credentials on first email verification** option as the Magic Link authenticator.
 
 ## First email verification resets credentials

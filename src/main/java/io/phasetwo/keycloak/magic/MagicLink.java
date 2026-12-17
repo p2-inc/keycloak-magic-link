@@ -68,6 +68,8 @@ public final class MagicLink {
       "ext-magic-create-nonexistent-user";
   public static final String EMAIL_OTP_SUBJECT_WITH_CODE_CONFIG_PROPERTY =
       "ext-magic-email-otp-subject-with-code";
+  public static final String EMAIL_OTP_SHOW_CANCEL_CONFIG_PROPERTY =
+      "ext-magic-email-otp-show-cancel";
 
   /**
    * Authenticator option, default {@code true}: when an email is verified for the first time,
