@@ -41,6 +41,7 @@ import org.keycloak.sessions.RootAuthenticationSessionModel;
 @Path("")
 public class MagicLinkContinuationStatusProvider implements RealmResourceProvider {
   public static final String AUTH_NOTE_STATE = "MLC_STATE";
+  public static final String AUTH_NOTE_MINTED_EMAIL = "MLC_MINTED_EMAIL";
   public static final String STATE_PENDING = "pending";
   public static final String STATE_CONFIRMED = "confirmed";
   public static final String STATE_EXPIRED = "expired";
@@ -141,7 +142,21 @@ public class MagicLinkContinuationStatusProvider implements RealmResourceProvide
 
     UserModel user = authFlow.getAuthenticatedUser();
     if (user != null) {
-      user.setEmailVerified(true);
+      // Confer "verified" only when the account still has the address the link was minted for, so a
+      // link minted before an email change cannot verify a new, unproven address. The minted-for
+      // address is recorded as an auth note when the link is sent; absent (legacy) means verify.
+      String mintedForEmail = authFlow.getAuthNote(AUTH_NOTE_MINTED_EMAIL);
+      boolean emailStillMatches =
+          mintedForEmail == null
+              || (user.getEmail() != null && mintedForEmail.equalsIgnoreCase(user.getEmail()));
+      if (emailStillMatches) {
+        user.setEmailVerified(true);
+      } else {
+        log.warnf(
+            "[MLC] confirm: link for user %s was minted for a different email than the account now"
+                + " has; not marking the current email verified.",
+            user.getId());
+      }
     }
     authFlow.setAuthNote(SESSION_CONFIRMED, "true");
     authFlow.setAuthNote(AUTH_NOTE_STATE, STATE_CONFIRMED);
