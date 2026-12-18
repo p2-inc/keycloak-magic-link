@@ -17,6 +17,7 @@ public final class MagicLinkActionToken extends DefaultActionToken {
   private static final String JSON_FIELD_CODE_CHALLENGE_METHOD = "ccm";
   private static final String JSON_FIELD_REUSABLE = "ru";
   private static final String JSON_FIELD_RESPONSE_MODE = "rm";
+  private static final String JSON_FIELD_EMAIL = "eml";
 
   @JsonProperty(value = JSON_FIELD_REDIRECT_URI)
   private String redirectUri;
@@ -44,6 +45,14 @@ public final class MagicLinkActionToken extends DefaultActionToken {
 
   @JsonProperty(value = JSON_FIELD_CODE_CHALLENGE_METHOD)
   private String codeChallengeMethod;
+
+  /**
+   * The email the link was minted for. Redemption verifies the email only when this still matches
+   * the account's current email, so a link minted before an email change cannot verify the new,
+   * unproven address. Null on legacy tokens minted before this field existed.
+   */
+  @JsonProperty(value = JSON_FIELD_EMAIL)
+  private String email;
 
   public MagicLinkActionToken(
       String userId, int absoluteExpirationInSecs, String clientId, String redirectUri) {
@@ -197,5 +206,13 @@ public final class MagicLinkActionToken extends DefaultActionToken {
 
   public void setCodeChallengeMethod(String value) {
     this.codeChallengeMethod = value;
+  }
+
+  public String getEmail() {
+    return this.email;
+  }
+
+  public void setEmail(String value) {
+    this.email = value;
   }
 }

@@ -19,17 +19,22 @@ import org.keycloak.events.Errors;
 import org.keycloak.events.EventBuilder;
 import org.keycloak.events.EventType;
 import org.keycloak.forms.login.LoginFormsProvider;
+import org.keycloak.models.AuthenticatorConfigModel;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
 import org.keycloak.models.utils.FormMessage;
 import org.keycloak.services.messages.Messages;
+import org.keycloak.sessions.AuthenticationSessionModel;
 
 @JBossLog
 public class EmailOtpAuthenticator implements Authenticator {
 
   public static final String USER_AUTH_NOTE_OTP_CODE = "user-auth-note-otp-code";
   public static final String FORM_PARAM_OTP_CODE = "otp";
+  public static final String USER_AUTH_NOTE_OTP_ATTEMPTS = "user-auth-note-otp-attempts";
+  public static final String MAX_OTP_ATTEMPTS_CONFIG_PROPERTY = "ext-magic-otp-max-attempts";
+  public static final int DEFAULT_MAX_OTP_ATTEMPTS = 3;
 
   @Override
   public void authenticate(AuthenticationFlowContext context) {
@@ -123,29 +128,93 @@ public class EmailOtpAuthenticator implements Authenticator {
       }
     }
 
+    AuthenticationSessionModel authSession = context.getAuthenticationSession();
     MultivaluedMap<String, String> formData = context.getHttpRequest().getDecodedFormParameters();
     if (formData.containsKey("resend")) {
-      context.getAuthenticationSession().removeAuthNote(USER_AUTH_NOTE_OTP_CODE);
+      // A freshly issued code deserves a fresh attempt budget.
+      authSession.removeAuthNote(USER_AUTH_NOTE_OTP_CODE);
+      authSession.removeAuthNote(USER_AUTH_NOTE_OTP_ATTEMPTS);
       challenge(context, null, false);
+      return;
+    }
+
+    // Cap the number of guesses per issued code. The code is a fixed 6-digit number, so without a
+    // cap it can be brute forced within its lifetime. Keycloak's own brute-force detection already
+    // caps wrong OTP guesses when it is enabled on the realm (the factory reports the "otp"
+    // category
+    // so failures are counted), so this per-session cap is the safety net for the default case
+    // where
+    // realm brute force is off.
+    int maxAttempts = context.getRealm().isBruteForceProtected() ? 0 : getMaxAttempts(context);
+    int attempts = parseAttempts(authSession.getAuthNote(USER_AUTH_NOTE_OTP_ATTEMPTS));
+    if (maxAttempts > 0 && attempts >= maxAttempts) {
+      // An earlier run of wrong guesses already burned the issued code.
+      failTooManyAttempts(context, user);
       return;
     }
 
     String code = formData.getFirst(FORM_PARAM_OTP_CODE);
     log.debugf("Got %s for OTP code in form", code);
-    try {
-      if (code != null
-          && code.equals(context.getAuthenticationSession().getAuthNote(USER_AUTH_NOTE_OTP_CODE))) {
-        context.getAuthenticationSession().removeAuthNote(USER_AUTH_NOTE_OTP_CODE);
-        context.getAuthenticationSession().getAuthenticatedUser().setEmailVerified(true);
-        context.success();
-        return;
-      }
-    } catch (Exception e) {
-      log.warn("Error comparing OTP code to form", e);
+    if (code != null && code.equals(authSession.getAuthNote(USER_AUTH_NOTE_OTP_CODE))) {
+      authSession.removeAuthNote(USER_AUTH_NOTE_OTP_CODE);
+      authSession.removeAuthNote(USER_AUTH_NOTE_OTP_ATTEMPTS);
+      authSession.getAuthenticatedUser().setEmailVerified(true);
+      context.success();
+      return;
     }
 
+    attempts++;
+    authSession.setAuthNote(USER_AUTH_NOTE_OTP_ATTEMPTS, String.valueOf(attempts));
     context.getEvent().user(user).event(EventType.LOGIN_ERROR).error(Errors.INVALID_CODE);
+
+    if (maxAttempts > 0 && attempts >= maxAttempts) {
+      // Burn the issued code so it can never be used again, and stop the flow.
+      authSession.removeAuthNote(USER_AUTH_NOTE_OTP_CODE);
+      failTooManyAttempts(context, user);
+      return;
+    }
+
     challenge(context, new FormMessage(Messages.INVALID_ACCESS_CODE), true);
+  }
+
+  private void failTooManyAttempts(AuthenticationFlowContext context, UserModel user) {
+    if (user != null) {
+      context.getEvent().user(user);
+    }
+    context.getEvent().event(EventType.LOGIN_ERROR).error(Errors.INVALID_CODE);
+    Response response =
+        context
+            .form()
+            .setExecution(context.getExecution().getId())
+            .setError(EmailOtpMessages.TOO_MANY_OTP_ATTEMPTS)
+            .createErrorPage(Response.Status.FORBIDDEN);
+    context.failureChallenge(AuthenticationFlowError.INVALID_CREDENTIALS, response);
+  }
+
+  private int getMaxAttempts(AuthenticationFlowContext context) {
+    AuthenticatorConfigModel config = context.getAuthenticatorConfig();
+    if (config != null && config.getConfig() != null) {
+      String v = config.getConfig().get(MAX_OTP_ATTEMPTS_CONFIG_PROPERTY);
+      if (v != null && !v.trim().isEmpty()) {
+        try {
+          return Integer.parseInt(v.trim());
+        } catch (NumberFormatException e) {
+          log.warnf(
+              "Invalid %s value '%s'; using default %d",
+              MAX_OTP_ATTEMPTS_CONFIG_PROPERTY, v, DEFAULT_MAX_OTP_ATTEMPTS);
+        }
+      }
+    }
+    return DEFAULT_MAX_OTP_ATTEMPTS;
+  }
+
+  private static int parseAttempts(String value) {
+    if (value == null) return 0;
+    try {
+      return Integer.parseInt(value.trim());
+    } catch (NumberFormatException e) {
+      return 0;
+    }
   }
 
   @Override

@@ -1,11 +1,8 @@
 package io.phasetwo.keycloak.magic.auth.magic.continuation;
 
-import static io.phasetwo.keycloak.magic.auth.util.MagicLinkConstants.MLC_STATE;
-import static io.phasetwo.keycloak.magic.auth.util.MagicLinkConstants.SESSION_CONFIRMED;
-import static io.phasetwo.keycloak.magic.auth.util.MagicLinkConstants.STATE_CONFIRMED;
+import static io.phasetwo.keycloak.magic.auth.util.MagicLinkConstants.AUTH_SESSION_ID;
 
 import io.phasetwo.keycloak.magic.auth.model.MagicLinkContinuationBean;
-import io.phasetwo.keycloak.magic.auth.util.MagicLinkConstants;
 import jakarta.ws.rs.core.Cookie;
 import jakarta.ws.rs.core.Response;
 import java.net.URI;
@@ -17,14 +14,20 @@ import org.keycloak.events.EventType;
 import org.keycloak.forms.login.LoginFormsProvider;
 import org.keycloak.models.ClientModel;
 import org.keycloak.models.KeycloakSession;
-import org.keycloak.models.UserModel;
-import org.keycloak.services.managers.AuthenticationManager;
 import org.keycloak.services.messages.Messages;
 import org.keycloak.sessions.AuthenticationSessionModel;
 import org.keycloak.sessions.AuthenticationSessionProvider;
 import org.keycloak.sessions.RootAuthenticationSessionModel;
 
-/** Handles the magic link continuation action token */
+/**
+ * Handles the GET of the magic link continuation action token.
+ *
+ * <p>Clicking the emailed link does NOT by itself confirm the waiting login: a bare GET is performed
+ * by mail scanners, link-preview bots and unwitting clicks, and would otherwise hand an attacker who
+ * initiated the login a session as the victim. Instead this renders an approval page whose form POSTs
+ * the token key (proof of inbox control) to the continuation confirm endpoint, which is where the
+ * session is actually confirmed. See {@link MagicLinkContinuationStatusProvider#confirm}.
+ */
 @JBossLog
 public class MagicLinkContinuationLinkActionTokenHandler
     extends AbstractActionTokenHandler<MagicLinkContinuationActionToken> {
@@ -43,12 +46,9 @@ public class MagicLinkContinuationLinkActionTokenHandler
       MagicLinkContinuationActionToken token,
       ActionTokenContext<MagicLinkContinuationActionToken> tokenContext) {
     log.debugf("HandleToken for iss:%s, user:%s", token.getIssuedFor(), token.getUserId());
-    UserModel user = tokenContext.getAuthenticationSession().getAuthenticatedUser();
 
     final AuthenticationSessionModel authSession = tokenContext.getAuthenticationSession();
     final ClientModel client = authSession.getClient();
-
-    user.setEmailVerified(true);
     KeycloakSession session = tokenContext.getSession();
     AuthenticationSessionProvider provider = session.authenticationSessions();
     RootAuthenticationSessionModel rootAuthenticationSession =
@@ -59,31 +59,32 @@ public class MagicLinkContinuationLinkActionTokenHandler
       AuthenticationSessionModel authenticationFlowSession =
           rootAuthenticationSession.getAuthenticationSession(client, token.getTabId());
       if (authenticationFlowSession != null) {
-        log.debugf(
-            "[MLC] Magic link clicked! Setting SESSION_CONFIRMED and MLC_STATE=confirmed for tabId: %s",
-            token.getTabId());
-        authenticationFlowSession.setAuthNote(SESSION_CONFIRMED, "true");
-        // Set MLC_STATE to confirmed for polling endpoint
-        authenticationFlowSession.setAuthNote(MLC_STATE, STATE_CONFIRMED);
-        log.debugf("[MLC] State set. SESSION_CONFIRMED=%s, MLC_STATE=%s",
-            authenticationFlowSession.getAuthNote(SESSION_CONFIRMED),
-            authenticationFlowSession.getAuthNote(MLC_STATE));
-        Cookie cookie =
+        Cookie cookie = session.getContext().getRequestHeaders().getCookies().get(AUTH_SESSION_ID);
+        boolean sameBrowser = cookie != null && cookie.getValue().equals(token.getSessionId());
+
+        // The raw key proves this request came from the emailed link; it is re-submitted by the
+        // approval form so the confirm endpoint can re-verify inbox control over a POST.
+        String key = session.getContext().getUri().getQueryParameters().getFirst("key");
+        URI confirmUri =
             session
                 .getContext()
-                .getRequestHeaders()
-                .getCookies()
-                .get(MagicLinkConstants.AUTH_SESSION_ID);
+                .getUri()
+                .getBaseUriBuilder()
+                .path("realms")
+                .path(tokenContext.getRealm().getName())
+                .path(MagicLinkContinuationStatusProviderFactory.ID)
+                .path(token.getSessionId())
+                .path(token.getTabId())
+                .path("confirm")
+                .build();
 
-        boolean sameBrowser = cookie != null && cookie.getValue().equals(token.getSessionId());
-        MagicLinkContinuationBean magicLinkContinuationBean =
-            new MagicLinkContinuationBean(sameBrowser, token.getRedirectUri());
-        tokenContext.getEvent().success();
+        MagicLinkContinuationBean bean =
+            new MagicLinkContinuationBean(
+                sameBrowser, token.getRedirectUri(), key, confirmUri.toString());
 
         return loginFormsProvider
-            .setActionUri(URI.create("#"))
-            .setAttribute("magicLinkContinuation", magicLinkContinuationBean)
-            .createForm("email-confirmation.ftl");
+            .setAttribute("magicLinkContinuation", bean)
+            .createForm("email-confirmation-approve.ftl");
       }
     }
 
@@ -110,7 +111,8 @@ public class MagicLinkContinuationLinkActionTokenHandler
     if (rootAuthenticationSession == null) {
       AuthenticationSessionModel authSession =
           tokenContext.createAuthenticationSessionForClient(token.getIssuedFor());
-      authSession.setAuthNote(AuthenticationManager.INVALIDATE_ACTION_TOKEN, "true");
+      authSession.setAuthNote(
+          org.keycloak.services.managers.AuthenticationManager.INVALIDATE_ACTION_TOKEN, "true");
       return authSession;
     }
 
@@ -122,8 +124,6 @@ public class MagicLinkContinuationLinkActionTokenHandler
     }
 
     log.debugf("[MLC] Creating new auth session for tabId: %s", token.getTabId());
-    AuthenticationSessionModel authSession =
-        rootAuthenticationSession.createAuthenticationSession(client);
-    return authSession;
+    return rootAuthenticationSession.createAuthenticationSession(client);
   }
 }
