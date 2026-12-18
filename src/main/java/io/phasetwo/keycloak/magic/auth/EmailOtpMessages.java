@@ -5,4 +5,5 @@ public class EmailOtpMessages {
       "accountTemporarilyDisabledMessageEmailOtp";
   public static final String ACCOUNT_PERMANENTLY_DISABLED_EMAIL_OTP =
       "accountPermanentlyDisabledMessageEmailOtp";
+  public static final String TOO_MANY_OTP_ATTEMPTS = "tooManyAccessCodeAttemptsEmailOtp";
 }

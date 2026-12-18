@@ -86,7 +86,16 @@ public class EmailOtpAuthenticatorFactory implements AuthenticatorFactory {
     subjectWithCode.setLabel("Email subject with code");
     subjectWithCode.setHelpText("Insert the OTP code into the email subject.");
 
-    return List.of(createUser, subjectWithCode);
+    ProviderConfigProperty maxAttempts = new ProviderConfigProperty();
+    maxAttempts.setType(ProviderConfigProperty.STRING_TYPE);
+    maxAttempts.setName(EmailOtpAuthenticator.MAX_OTP_ATTEMPTS_CONFIG_PROPERTY);
+    maxAttempts.setLabel("Max OTP attempts");
+    maxAttempts.setHelpText(
+        "Maximum incorrect access-code guesses allowed per issued code before the code is"
+            + " invalidated and the login must start over. 0 disables the cap. Default 3.");
+    maxAttempts.setDefaultValue(String.valueOf(EmailOtpAuthenticator.DEFAULT_MAX_OTP_ATTEMPTS));
+
+    return List.of(createUser, subjectWithCode, maxAttempts);
   }
 
   @Override

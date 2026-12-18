@@ -206,6 +206,11 @@ public class MagicLinkContinuationAuthenticator extends UsernamePasswordForm {
     int timeout = getTimeout(context, 10);
 
     int validityInSecs = 60 * timeout;
+    // Record the address the link is minted for, so confirmation can refuse to verify a different
+    // email the account may be changed to before the link is approved.
+    context
+        .getAuthenticationSession()
+        .setAuthNote(MagicLinkContinuationStatusProvider.AUTH_NOTE_MINTED_EMAIL, user.getEmail());
     MagicLinkContinuationActionToken token =
         MagicLink.createExpandedActionToken(
             user, clientId, validityInSecs, context.getAuthenticationSession());

@@ -243,6 +243,9 @@ public final class MagicLink {
             rememberMe,
             isActionTokenPersistent,
             responseMode);
+    // Bind the link to the address it was minted for, so redemption can refuse to verify a
+    // different email the account may have been changed to afterwards.
+    token.setEmail(user.getEmail());
     return token;
   }
 

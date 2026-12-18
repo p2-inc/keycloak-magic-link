@@ -109,13 +109,29 @@ public final class MagicLinkActionTokenHandler
           OIDCLoginProtocol.RESPONSE_MODE_PARAM, OIDCResponseMode.FRAGMENT.value());
     }
 
-    if (!user.isEmailVerified()) {
+    // A magic link proves control of the address it was minted for. Only confer "verified" when the
+    // account still has that address; otherwise a link minted before an email change (by a careless
+    // admin, a compromised session, or a stale link) would verify a new, unproven address. A legacy
+    // token with no email keeps the old behaviour.
+    String mintedForEmail = token.getEmail();
+    boolean emailStillMatches =
+        mintedForEmail == null
+            || (user.getEmail() != null && mintedForEmail.equalsIgnoreCase(user.getEmail()));
+    if (!emailStillMatches) {
+      log.warnf(
+          "Magic link for user %s was minted for a different email than the account now has;"
+              + " not marking the current email verified.",
+          token.getUserId());
+    }
+    if (emailStillMatches && !user.isEmailVerified()) {
       user.setEmailVerified(true);
-      tokenContext.getEvent().clone()
-        .event(EventType.VERIFY_EMAIL)
-        .user(user)
-        .detail(Details.EMAIL, user.getEmail())
-        .success();
+      tokenContext
+          .getEvent()
+          .clone()
+          .event(EventType.VERIFY_EMAIL)
+          .user(user)
+          .detail(Details.EMAIL, user.getEmail())
+          .success();
     }
 
     authSession.setUserSessionNote(LOGIN_METHOD, MagicLinkActionTokenHandlerFactory.PROVIDER_ID);

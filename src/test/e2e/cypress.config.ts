@@ -5,6 +5,8 @@ export default defineConfig({
     baseUrl: 'http://localhost:8080/',
     env: {
       mailhogUrl: process.env.MAILHOG_URL || 'undefined',
+      adminUser: process.env.KC_ADMIN_USER || 'admin',
+      adminPassword: process.env.KC_ADMIN_PASSWORD || 'admin',
       generatedMagicLink: process.env.GENERATED_MAGIC_LINK || 'undefined',
       generatedMagicLinkV2: process.env.GENERATED_MAGIC_LINK_V2 || 'undefined',
       invalidLoginHintLink: process.env.INVALID_LOGIN_HINT_LINK || 'undefined',

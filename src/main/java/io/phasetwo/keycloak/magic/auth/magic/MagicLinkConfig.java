@@ -40,21 +40,27 @@ public final class MagicLinkConfig {
     UPDATE_PROFILE_PROPERTY.setType(ProviderConfigProperty.BOOLEAN_TYPE);
     UPDATE_PROFILE_PROPERTY.setName(UPDATE_PROFILE_ACTION_CONFIG_PROPERTY);
     UPDATE_PROFILE_PROPERTY.setLabel("Update profile on create");
-    UPDATE_PROFILE_PROPERTY.setHelpText("Add an UPDATE_PROFILE required action if the user was created.");
+    UPDATE_PROFILE_PROPERTY.setHelpText(
+        "Add an UPDATE_PROFILE required action if the user was created.");
     UPDATE_PROFILE_PROPERTY.setDefaultValue(false);
 
     UPDATE_PASSWORD_PROPERTY = new ProviderConfigProperty();
     UPDATE_PASSWORD_PROPERTY.setType(ProviderConfigProperty.BOOLEAN_TYPE);
     UPDATE_PASSWORD_PROPERTY.setName(UPDATE_PASSWORD_ACTION_CONFIG_PROPERTY);
     UPDATE_PASSWORD_PROPERTY.setLabel("Update password on create");
-    UPDATE_PASSWORD_PROPERTY.setHelpText("Add an UPDATE_PASSWORD required action if the user was created.");
+    UPDATE_PASSWORD_PROPERTY.setHelpText(
+        "Add an UPDATE_PASSWORD required action if the user was created.");
     UPDATE_PASSWORD_PROPERTY.setDefaultValue(false);
 
     TOKEN_PERSISTENT_PROPERTY = new ProviderConfigProperty();
     TOKEN_PERSISTENT_PROPERTY.setType(ProviderConfigProperty.BOOLEAN_TYPE);
     TOKEN_PERSISTENT_PROPERTY.setName(ACTION_TOKEN_PERSISTENT_CONFIG_PROPERTY);
     TOKEN_PERSISTENT_PROPERTY.setLabel("Allow magic link to be reusable");
-    TOKEN_PERSISTENT_PROPERTY.setHelpText("Toggle whether magic link should be persistent until expired.");
+    TOKEN_PERSISTENT_PROPERTY.setHelpText(
+        "Toggle whether a magic link can be redeemed more than once until it expires. On (the"
+            + " default) keeps the link reusable until expiry, so an email security scanner that"
+            + " pre-fetches the link does not consume it before the user clicks; turn it off for"
+            + " single use, so a leaked or forwarded link cannot be replayed.");
     TOKEN_PERSISTENT_PROPERTY.setDefaultValue(true);
 
     TOKEN_LIFESPAN_PROPERTY = new ProviderConfigProperty();
@@ -66,19 +72,21 @@ public final class MagicLinkConfig {
   }
 
   /** Ordered base config properties shared by all standard magic link authenticator variants. */
-  static final List<ProviderConfigProperty> CONFIG_PROPERTIES = List.of(
-      FORCE_CREATE_PROPERTY,
-      UPDATE_PROFILE_PROPERTY,
-      UPDATE_PASSWORD_PROPERTY,
-      TOKEN_PERSISTENT_PROPERTY,
-      TOKEN_LIFESPAN_PROPERTY);
+  static final List<ProviderConfigProperty> CONFIG_PROPERTIES =
+      List.of(
+          FORCE_CREATE_PROPERTY,
+          UPDATE_PROFILE_PROPERTY,
+          UPDATE_PASSWORD_PROPERTY,
+          TOKEN_PERSISTENT_PROPERTY,
+          TOKEN_LIFESPAN_PROPERTY);
 
   private final Map<String, String> config;
 
   public MagicLinkConfig(AuthenticatorConfigModel configModel) {
-    this.config = (configModel != null && configModel.getConfig() != null)
-        ? configModel.getConfig()
-        : Map.of();
+    this.config =
+        (configModel != null && configModel.getConfig() != null)
+            ? configModel.getConfig()
+            : Map.of();
   }
 
   /** Whether to create a new realm user when the submitted email has no match. */
@@ -96,7 +104,11 @@ public final class MagicLinkConfig {
     return getBoolean(UPDATE_PASSWORD_ACTION_CONFIG_PROPERTY, false);
   }
 
-  /** Whether the action token may be redeemed more than once within its validity window. */
+  /**
+   * Whether the action token may be redeemed more than once within its validity window. Defaults to
+   * {@code true} (reusable): single use is opt-in, because a single-use link is consumed by email
+   * security scanners that pre-fetch it, which would break the user's own click.
+   */
   public boolean isTokenPersistent() {
     return getBoolean(ACTION_TOKEN_PERSISTENT_CONFIG_PROPERTY, true);
   }
