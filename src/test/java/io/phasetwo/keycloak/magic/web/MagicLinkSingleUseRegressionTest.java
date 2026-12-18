@@ -23,7 +23,7 @@ import org.testcontainers.Testcontainers;
 public class MagicLinkSingleUseRegressionTest extends AbstractMagicLinkWithMailhogTest {
 
   @TestFactory
-  @DisplayName("A single-use magic link cannot be replayed after a completed login")
+  @DisplayName("A single-use magic link cannot be redeemed a second time")
   public List<DynamicContainer> testSingleUse()
       throws IOException, InterruptedException, TimeoutException {
     Testcontainers.exposeHostPorts(container.getHttpPort());
@@ -47,7 +47,11 @@ public class MagicLinkSingleUseRegressionTest extends AbstractMagicLinkWithMailh
     keycloak.realms().realm(realm.getRealm()).clients().get(client.getId()).update(client);
     try {
       return runCypressTests(
-          "cypress/e2e/magic-link-single-use.cy.ts", Map.of("MAILHOG_URL", "http://mailhog:8025"));
+          "cypress/e2e/magic-link-single-use.cy.ts",
+          Map.of(
+              "MAILHOG_URL", "http://mailhog:8025",
+              "KC_ADMIN_USER", container.getAdminUsername(),
+              "KC_ADMIN_PASSWORD", container.getAdminPassword()));
     } finally {
       keycloak.realm(realm.getRealm()).remove();
     }
