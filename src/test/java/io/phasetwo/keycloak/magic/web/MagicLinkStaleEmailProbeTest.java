@@ -68,20 +68,38 @@ public class MagicLinkStaleEmailProbeTest extends AbstractMagicLinkTest {
             .extract()
             .as(MagicLinkResponse.class);
     assertThat(linkResponse.getLink(), notNullValue());
+    String link = linkResponse.getLink();
+    UserResource userResource = keycloak.realm(realm).users().get(user.getId());
+
+    // Positive control: with the account's email unchanged, following the link DOES verify it. This
+    // proves the GET actually reaches the handler's verify branch -- without it, the guard
+    // assertion
+    // below could pass merely because the GET never reached that branch (consumed token, error
+    // page,
+    // dropped param). An admin-minted link is reusable by default, so the same link is followed
+    // again
+    // for the guard check.
+    UserRepresentation rep = userResource.toRepresentation();
+    rep.setEmailVerified(false);
+    userResource.update(rep);
+    given().redirects().follow(false).urlEncodingEnabled(false).get(link);
+    assertThat(
+        "control: a magic link for the account's current email must verify it (confirms the GET"
+            + " reaches the verify path)",
+        userResource.toRepresentation().isEmailVerified(),
+        is(true));
 
     // The account's email is changed to an address the user has never proven control of.
-    UserResource userResource = keycloak.realm(realm).users().get(user.getId());
-    UserRepresentation rep = userResource.toRepresentation();
+    rep = userResource.toRepresentation();
     rep.setEmail("attacker-controlled@evil.test");
     rep.setEmailVerified(false);
     userResource.update(rep);
 
-    // Someone follows the old link.
-    given().redirects().follow(false).urlEncodingEnabled(false).get(linkResponse.getLink());
+    // Someone follows the same (reusable) link again.
+    given().redirects().follow(false).urlEncodingEnabled(false).get(link);
 
     // Safe behaviour: the new, unproven email must NOT have become verified.
-    boolean verified =
-        keycloak.realm(realm).users().get(user.getId()).toRepresentation().isEmailVerified();
+    boolean verified = userResource.toRepresentation().isEmailVerified();
     assertThat(
         "clicking a magic link minted before the email changed must not verify the new, unproven"
             + " email",
