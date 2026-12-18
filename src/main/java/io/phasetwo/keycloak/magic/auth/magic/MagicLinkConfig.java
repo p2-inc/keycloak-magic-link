@@ -57,10 +57,11 @@ public final class MagicLinkConfig {
     TOKEN_PERSISTENT_PROPERTY.setName(ACTION_TOKEN_PERSISTENT_CONFIG_PROPERTY);
     TOKEN_PERSISTENT_PROPERTY.setLabel("Allow magic link to be reusable");
     TOKEN_PERSISTENT_PROPERTY.setHelpText(
-        "Toggle whether a magic link can be redeemed more than once until it expires. Off (the"
-            + " default) makes each link single use, so a leaked or forwarded link cannot be"
-            + " replayed.");
-    TOKEN_PERSISTENT_PROPERTY.setDefaultValue(false);
+        "Toggle whether a magic link can be redeemed more than once until it expires. On (the"
+            + " default) keeps the link reusable until expiry, so an email security scanner that"
+            + " pre-fetches the link does not consume it before the user clicks; turn it off for"
+            + " single use, so a leaked or forwarded link cannot be replayed.");
+    TOKEN_PERSISTENT_PROPERTY.setDefaultValue(true);
 
     TOKEN_LIFESPAN_PROPERTY = new ProviderConfigProperty();
     TOKEN_LIFESPAN_PROPERTY.setType(ProviderConfigProperty.STRING_TYPE);
@@ -105,10 +106,11 @@ public final class MagicLinkConfig {
 
   /**
    * Whether the action token may be redeemed more than once within its validity window. Defaults to
-   * {@code false} (single use): a magic link is spent by its first redemption.
+   * {@code true} (reusable): single use is opt-in, because a single-use link is consumed by email
+   * security scanners that pre-fetch it, which would break the user's own click.
    */
   public boolean isTokenPersistent() {
-    return getBoolean(ACTION_TOKEN_PERSISTENT_CONFIG_PROPERTY, false);
+    return getBoolean(ACTION_TOKEN_PERSISTENT_CONFIG_PROPERTY, true);
   }
 
   /** Token validity in seconds, empty if not configured (caller uses default). */
