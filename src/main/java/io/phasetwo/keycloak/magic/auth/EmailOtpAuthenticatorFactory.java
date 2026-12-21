@@ -96,8 +96,38 @@ public class EmailOtpAuthenticatorFactory implements AuthenticatorFactory {
             + " invalidated and the login must start over. 0 disables the cap. Default 3.");
     maxAttempts.setDefaultValue(String.valueOf(EmailOtpAuthenticator.DEFAULT_MAX_OTP_ATTEMPTS));
 
+    ProviderConfigProperty resendCooldown = new ProviderConfigProperty();
+    resendCooldown.setType(ProviderConfigProperty.STRING_TYPE);
+    resendCooldown.setName(EmailOtpAuthenticator.RESEND_COOLDOWN_CONFIG_PROPERTY);
+    resendCooldown.setLabel("Resend cooldown");
+    resendCooldown.setHelpText(
+        "Minimum time in seconds between OTP emails within one login attempt. The first email"
+            + " counts. 0 disables the cooldown. Default "
+            + EmailOtpAuthenticator.DEFAULT_RESEND_COOLDOWN_SECONDS
+            + ".");
+    resendCooldown.setDefaultValue(
+        String.valueOf(EmailOtpAuthenticator.DEFAULT_RESEND_COOLDOWN_SECONDS));
+
+    ProviderConfigProperty maxResends = new ProviderConfigProperty();
+    maxResends.setType(ProviderConfigProperty.STRING_TYPE);
+    maxResends.setName(EmailOtpAuthenticator.MAX_RESENDS_CONFIG_PROPERTY);
+    maxResends.setLabel("Max OTP resends");
+    maxResends.setHelpText(
+        "Maximum number of new codes a user can request within one login attempt, after the"
+            + " first. Each new code gets a fresh guess budget, so this also limits the total"
+            + " guesses per login attempt to max attempts x (1 + max resends). 0 allows no"
+            + " resends. Default "
+            + EmailOtpAuthenticator.DEFAULT_MAX_RESENDS
+            + ".");
+    maxResends.setDefaultValue(String.valueOf(EmailOtpAuthenticator.DEFAULT_MAX_RESENDS));
+
     return List.of(
-        createUser, subjectWithCode, maxAttempts, MagicLink.resetCredentialsOnVerifyProperty());
+        createUser,
+        subjectWithCode,
+        maxAttempts,
+        resendCooldown,
+        maxResends,
+        MagicLink.resetCredentialsOnVerifyProperty());
   }
 
   @Override
