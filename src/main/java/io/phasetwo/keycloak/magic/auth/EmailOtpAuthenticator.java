@@ -49,6 +49,7 @@ public class EmailOtpAuthenticator implements Authenticator {
   public static final String MAX_RESENDS_CONFIG_PROPERTY = "ext-magic-otp-max-resends";
   public static final int DEFAULT_MAX_RESENDS = 3;
   public static final String FORM_PARAM_RESEND = "resend";
+  public static final String RESEND_SAME_CODE_CONFIG_PROPERTY = "ext-magic-otp-resend-same-code";
 
   @Override
   public void authenticate(AuthenticationFlowContext context) {
@@ -61,7 +62,7 @@ public class EmailOtpAuthenticator implements Authenticator {
     // Send only once per authentication session from here. Re-running authenticate() (a page
     // refresh, or coming back to this step) must not be a way around the resend limits below.
     if (context.getAuthenticationSession().getAuthNote(USER_AUTH_NOTE_OTP_SENT_AT) == null) {
-      sendOtp(context);
+      sendOtp(context, false);
     }
     challenge(context, null, false);
   }
@@ -88,10 +89,16 @@ public class EmailOtpAuthenticator implements Authenticator {
     context.challenge(response);
   }
 
-  private void sendOtp(AuthenticationFlowContext context) {
+  private void sendOtp(AuthenticationFlowContext context, boolean resend) {
     String email = MagicLink.getAttemptedUsername(context);
     AuthenticationSessionModel authSession = context.getAuthenticationSession();
-    if (authSession.getAuthNote(USER_AUTH_NOTE_OTP_CODE) != null) {
+    String code =
+        switch (authSession.getAuthNote(USER_AUTH_NOTE_OTP_CODE)) {
+          case null -> SecretGenerator.getInstance().randomString(6, SecretGenerator.DIGITS);
+          case String issued when resend -> issued;
+          default -> null;
+        };
+    if (code == null) {
       log.debugf("Skipping sending OTP email to %s because auth note isn't empty", email);
       return;
     }
@@ -99,7 +106,6 @@ public class EmailOtpAuthenticator implements Authenticator {
     // limits behave the same whether or not the account exists.
     authSession.setAuthNote(USER_AUTH_NOTE_OTP_SENT_AT, String.valueOf(Time.currentTime()));
 
-    String code = SecretGenerator.getInstance().randomString(6, SecretGenerator.DIGITS);
     EventBuilder event = context.newEvent();
 
     UserModel user = context.getUser();
@@ -207,6 +213,8 @@ public class EmailOtpAuthenticator implements Authenticator {
    * Issues a new code, within limits: at most {@code ext-magic-otp-max-resends} resends per
    * authentication session, and not sooner than {@code ext-magic-otp-resend-cooldown} seconds after
    * the previous send. A refused resend keeps the outstanding code and its remaining guesses.
+   * With {@code ext-magic-otp-resend-same-code} on, the outstanding code is emailed again and keeps
+   * its remaining guesses.
    *
    * <p>A new code starts with a fresh per-code guess budget, so capping the resends also caps the
    * guesses one authentication session can make: at most {@code max attempts x (1 + max resends)}.
@@ -235,9 +243,11 @@ public class EmailOtpAuthenticator implements Authenticator {
     }
 
     authSession.setAuthNote(USER_AUTH_NOTE_OTP_RESENDS, String.valueOf(resends + 1));
-    authSession.removeAuthNote(USER_AUTH_NOTE_OTP_CODE);
-    authSession.removeAuthNote(USER_AUTH_NOTE_OTP_ATTEMPTS);
-    sendOtp(context);
+    if (!isResendSameCode(context, false)) {
+      authSession.removeAuthNote(USER_AUTH_NOTE_OTP_CODE);
+      authSession.removeAuthNote(USER_AUTH_NOTE_OTP_ATTEMPTS);
+    }
+    sendOtp(context, true);
     challenge(context, null, false);
   }
 
@@ -314,5 +324,9 @@ public class EmailOtpAuthenticator implements Authenticator {
 
   private boolean isEmailSubjectWithCode(AuthenticationFlowContext context, boolean defaultValue) {
     return is(context, EMAIL_OTP_SUBJECT_WITH_CODE_CONFIG_PROPERTY, defaultValue);
+  }
+
+  private boolean isResendSameCode(AuthenticationFlowContext context, boolean defaultValue) {
+    return is(context, RESEND_SAME_CODE_CONFIG_PROPERTY, defaultValue);
   }
 }
