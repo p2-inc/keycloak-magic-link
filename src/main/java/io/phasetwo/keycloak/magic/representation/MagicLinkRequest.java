@@ -57,4 +57,13 @@ public class MagicLinkRequest {
 
   @JsonProperty("response_mode")
   private String responseMode = null;
+
+  /**
+   * {@code true} (the default, also for an explicit {@code null}): a user whose email was not
+   * verified before loses their stored credentials, identity provider links and sessions when the
+   * link verifies it, because someone else may have set them. Send {@code false} only for users
+   * provisioned with credentials you trust.
+   */
+  @JsonProperty("reset_credentials_on_verify")
+  private Boolean resetCredentialsOnVerify = true;
 }

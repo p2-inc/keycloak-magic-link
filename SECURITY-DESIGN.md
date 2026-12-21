@@ -2,7 +2,7 @@
 
 This document describes how Login Tokens are protected, what they guarantee, what they deliberately do not guarantee, and which issues are known and open. It covers both token formats. For usage, parameters and setup see the [Login Token section of the README](README.md#login-token).
 
-Status: reflects the implementation as of 2026-11-24. Statements marked *verified* were confirmed by a test or an experiment against Keycloak 26.7.2; everything else follows from reading the code.
+Status: reflects the implementation as of 2026-12-21. Statements marked *verified* were confirmed by a test or an experiment against Keycloak 26.7.2; everything else follows from reading the code.
 
 ## 1. What a Login Token is
 
@@ -61,7 +61,7 @@ These are properties of the design, not defects.
 
 - **No per-token revocation for stateless tokens.** A single token cannot be withdrawn before it expires. Available levers: disable the user, or invalidate every stateless token of the realm (section 7).
 - **No protection once the link leaks.** A token is a bearer credential. An observer who obtains a valid link can start an authorization request at the bound client and will be logged in as the user. Client binding, short lifetimes and use limits narrow the window; they do not close it.
-- **The minting service is fully trusted.** It can assert any LoA (`loa`), mark an email as verified (`set_email_verified`) and create users (`force_create`). A compromised minting service is equivalent to a compromised `manage-users` account.
+- **The minting service is fully trusted.** It can assert any LoA (`loa`), mark an email as verified (`set_email_verified`), decide whether the credentials an unverified account already has survive that (`reset_credentials_on_verify`), and create users (`force_create`). A compromised minting service is equivalent to a compromised `manage-users` account.
 - **Unbound ("universal") tokens are valid at every client** whose execution accepts them. The least strictly configured such client defines the security level. See the README for recommendations.
 
 ## 5. Cryptographic design of the stateless format
@@ -77,7 +77,7 @@ lt:v2.<base64url( salt[16] ‖ ciphertext ‖ tag[16] )>
 | Per-token key | `HMAC-SHA512(realm key, context ‖ salt)` → 32-byte AES key and 12-byte nonce | AES-GCM with random nonces is only safe for about 2³² messages per key. With a fresh 128-bit salt per token, each key/nonce pair is used once, so the limit is never approached and token volume never forces key rotation. |
 | Salt | 16 bytes from `SecureRandom`, transmitted in clear | Also serves as the token's identity for use counting. |
 | Additional authenticated data | `keycloak-login-token:v2:` + realm id | Binds the token to its format version and realm. |
-| Payload | Binary: flags, use limit, expiry, issue time, optional LoA, user id, optional client id | Keeps `login_hint` at 85–115 characters, below Keycloak's 255-character limit beyond which the parameter is silently dropped. |
+| Payload | Binary: flags (bit 6: keep credentials on verification, see T20), use limit, expiry, issue time, optional LoA, user id, optional client id | Keeps `login_hint` at 85–115 characters, below Keycloak's 255-character limit beyond which the parameter is silently dropped. |
 
 Decryption tries every enabled `login-token` key of the realm, highest priority first. Failures are indistinguishable from outside: a wrong key, a wrong realm, a modified token and a malformed token all produce the same "invalid or expired" outcome.
 
@@ -130,6 +130,7 @@ In the default configuration that store is the embedded Infinispan `actionTokens
 | T17 | Login CSRF: an attacker has a link for the attacker's own account opened in the victim's browser, so that the victim acts inside that account | Execution option **Confirm before login**: a page names the account and asks before the token is redeemed. Client binding keeps the resulting session at the bound client | Off by default, because flows that hand a session over without interaction depend on immediate redemption. A user can still click through the page. |
 | T18 | A link scanner or prefetch redeems a use-limited token before the recipient does | **Confirm before login**: the page is shown before a use is counted, and only a form submission from the same authentication session redeems the token | Off by default. Without it, issue such tokens with `max_uses` above 1 or unlimited. |
 | T19 | Tokens with an excessive lifetime | Server option `max-expiration-seconds` rejects longer lifetimes at issuance | No upper bound unless the option is set. Tokens issued before it was set keep their lifetime. A stateless token cannot be revoked individually. |
+| T20 | `set_email_verified` confers "verified" on an account that someone other than the mailbox owner prepared (a password, an identity provider link or a session set before the owner proved control of the address), leaving that person with access | Before an unverified email is marked verified, the user's stored credentials, identity provider links and online and offline sessions are removed (`MagicLink.confirmEmailOwnership`, shared with the magic link and email OTP authenticators); a `REMOVE_CREDENTIAL` event records what was removed. No `UPDATE_PASSWORD` is added to the user, because every session of the user would be offered it | The minting service can turn the reset off per token (`reset_credentials_on_verify=false`). A browser login that passed its credential check before the reset and is waiting on a required action is not reached by the removal; the required action `ext-magic-stale-login-guard` (`StaleLoginGuard`) fails it when it continues, which depends on that action being registered and enabled in the realm (the extension registers it on the first passwordless login in a realm and never re-enables it once an administrator disabled it). The record of the reset that the guard reads is kept in memory only, like use markers; a full cluster restart loses it together with the logins it is for, unless authentication sessions are kept outside the cluster's memory. A login that completes without passing a required-action evaluation on a node that has the guard is not checked. A node running an older plugin version verifies without resetting. |
 | T16 | Malformed `login_hint` used to reach other entries of the single-use store or to provoke server errors | A token id is only looked up if it is a UUID, and only decrypted if it carries the `v2.` prefix; everything else is rejected first. *Verified, including ids ending in `.revoked`.* | None known. |
 
 ## 9. Open issues
@@ -159,7 +160,9 @@ Until this is resolved: where single use must hold unconditionally, issue the to
 ## 10. When changing this code
 
 - Do not encrypt with the realm key directly. The per-token derivation is what removes the AES-GCM message limit.
-- Do not change the wire format in place. Introduce a new prefix (`v3.`) and keep verifying the old one for as long as tokens may be outstanding.
+- Do not change the wire format in place. Introduce a new prefix (`v3.`) and keep verifying the old one for as long as tokens may be outstanding. The one addition made in place so far is flag bit 6 ("keep credentials on verification"): it was unused, earlier decoders ignore unknown flag bits, and the bit is defined so that its absence is the safe reading (reset). Add a flag this way only if all three hold.
+- `MagicLink.confirmEmailOwnership` is the only place that may set an email verified. Do not call `setEmailVerified(true)` anywhere else.
+- `StaleLoginGuard` dates a login by the completed-authenticator times Keycloak records in the authentication session, never by the root authentication session's timestamp, which is renewed whenever a tab is added or removed. It fails logins older than it keeps the reset record, so that waiting cannot defeat it; keep those two durations tied together.
 - Every rejection path must clear `login_hint` and must not call `context.failure` in a way that lets the flow continue with the token still attached.
 - Never log a token id; use `StatelessLoginToken.logId`.
 - Keep the first use-marker key (`lt:used:{id}`) and the `reusable` note for unlimited legacy tokens as long as nodes that predate `max_uses` may exist.

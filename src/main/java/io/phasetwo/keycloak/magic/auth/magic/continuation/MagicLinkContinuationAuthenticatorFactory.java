@@ -3,6 +3,7 @@ package io.phasetwo.keycloak.magic.auth.magic.continuation;
 import static io.phasetwo.keycloak.magic.MagicLink.CREATE_NONEXISTENT_USER_CONFIG_PROPERTY;
 
 import com.google.auto.service.AutoService;
+import io.phasetwo.keycloak.magic.MagicLink;
 import io.phasetwo.keycloak.magic.auth.util.MagicLinkConstants;
 import java.util.List;
 import lombok.extern.jbosslog.JBossLog;
@@ -86,7 +87,7 @@ public class MagicLinkContinuationAuthenticatorFactory implements AuthenticatorF
         "Magic link authenticator expiration time in minutes. Default expiration period 10 minutes.");
     timeout.setDefaultValue("10");
 
-    return List.of(createUser, timeout);
+    return List.of(createUser, timeout, MagicLink.resetCredentialsOnVerifyProperty());
   }
 
   @Override

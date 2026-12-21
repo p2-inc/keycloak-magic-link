@@ -26,8 +26,10 @@ import java.util.stream.Stream;
 import org.keycloak.authentication.AuthenticationFlowContext;
 import org.keycloak.component.ComponentModel;
 import org.keycloak.cookie.CookieProvider;
+import org.keycloak.credential.CredentialModel;
 import org.keycloak.crypto.KeyStatus;
 import org.keycloak.crypto.KeyWrapper;
+import org.keycloak.events.EventBuilder;
 import org.keycloak.forms.login.LoginFormsProvider;
 import org.keycloak.http.HttpRequest;
 import org.keycloak.models.AuthenticationExecutionModel;
@@ -39,9 +41,12 @@ import org.keycloak.models.KeycloakContext;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.KeycloakUriInfo;
 import org.keycloak.models.RealmModel;
+import org.keycloak.models.RequiredActionProviderModel;
 import org.keycloak.models.SingleUseObjectProvider;
+import org.keycloak.models.SubjectCredentialManager;
 import org.keycloak.models.UserModel;
 import org.keycloak.models.UserProvider;
+import org.keycloak.models.UserSessionProvider;
 import org.keycloak.protocol.oidc.OIDCLoginProtocol;
 import org.keycloak.services.managers.AuthenticationManager;
 import org.keycloak.sessions.AuthenticationSessionModel;
@@ -97,6 +102,8 @@ final class LoginTokenFlowFixture implements AutoCloseable {
 
     when(realm.getId()).thenReturn("realm-id");
     when(realm.getName()).thenReturn(REALM);
+    when(realm.getRequiredActionProviderByAlias(StaleLoginGuard.PROVIDER_ID))
+        .thenReturn(new RequiredActionProviderModel());
     when(realm.getAuthenticationExecutionsStream(any())).thenAnswer(call -> Stream.empty());
     when(realm.getComponentsStream(any(), any())).thenAnswer(call -> Stream.empty());
 
@@ -104,7 +111,16 @@ final class LoginTokenFlowFixture implements AutoCloseable {
     when(session.getProvider(CookieProvider.class)).thenReturn(cookies);
     UserProvider userProvider = mock(UserProvider.class);
     when(userProvider.getUserById(any(), any())).thenAnswer(call -> users.get(call.getArgument(1)));
+    when(userProvider.getFederatedIdentitiesStream(any(), any()))
+        .thenAnswer(call -> Stream.empty());
     when(session.users()).thenReturn(userProvider);
+    UserSessionProvider userSessions = mock(UserSessionProvider.class);
+    when(userSessions.getUserSessionsStream(any(), any(UserModel.class)))
+        .thenAnswer(call -> Stream.empty());
+    when(userSessions.getOfflineUserSessionsStream(any(), any(UserModel.class)))
+        .thenAnswer(call -> Stream.empty());
+    when(session.sessions()).thenReturn(userSessions);
+    when(context.getEvent()).thenReturn(mock(EventBuilder.class, RETURNS_SELF));
     KeycloakUriInfo uri = mock(KeycloakUriInfo.class);
     when(uri.getBaseUri()).thenReturn(URI.create("https://sso.example.com/"));
     KeycloakContext keycloakContext = mock(KeycloakContext.class);
@@ -168,8 +184,25 @@ final class LoginTokenFlowFixture implements AutoCloseable {
     when(user.getEmail()).thenReturn(email);
     when(user.getUsername()).thenReturn(id);
     when(user.isEnabled()).thenReturn(true);
+    SubjectCredentialManager credentials = mock(SubjectCredentialManager.class);
+    when(credentials.getStoredCredentialsStream()).thenAnswer(call -> Stream.empty());
+    when(user.credentialManager()).thenReturn(credentials);
     users.put(id, user);
     return user;
+  }
+
+  /**
+   * Gives {@code user} one stored password and returns the user's credential manager, to verify
+   * whether the password was removed.
+   */
+  SubjectCredentialManager withStoredPassword(UserModel user, String credentialId) {
+    CredentialModel password = new CredentialModel();
+    password.setId(credentialId);
+    password.setType("password");
+    SubjectCredentialManager credentials = mock(SubjectCredentialManager.class);
+    when(credentials.getStoredCredentialsStream()).thenAnswer(call -> Stream.of(password));
+    when(user.credentialManager()).thenReturn(credentials);
+    return credentials;
   }
 
   /** The browser already holds a session for {@code user}. */

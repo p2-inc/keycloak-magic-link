@@ -6,7 +6,7 @@ import io.phasetwo.keycloak.magic.MagicLink;
 import io.phasetwo.keycloak.magic.auth.magic.MagicLinkActionToken;
 import io.phasetwo.keycloak.magic.representation.MagicLinkRequest;
 import io.phasetwo.keycloak.magic.representation.MagicLinkResponse;
-import jakarta.ws.rs.*;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.NotFoundException;
@@ -42,18 +42,18 @@ public final class MagicLinkResource extends AbstractAdminResource {
     UserModel user = MagicLink.findUser(session, realm, emailOrUsername);
 
     if (user != null) {
-        if (!permissions.users().canManage(user))
-          throw new ForbiddenException("can't manager user " + user.getUsername());
+      if (!permissions.users().canManage(user))
+        throw new ForbiddenException("can't manager user " + user.getUsername());
     } else {
-        if (!forceCreate) {
-            throw new NotFoundException(
-                    String.format(
-                            "User with email/username %s not found, and forceCreate is off.", emailOrUsername));
-        }
+      if (!forceCreate) {
+        throw new NotFoundException(
+            String.format(
+                "User with email/username %s not found, and forceCreate is off.", emailOrUsername));
+      }
 
-        if (!permissions.users().canManage()) {
-            throw new ForbiddenException("magic link requires manage-users");
-        }
+      if (!permissions.users().canManage()) {
+        throw new ForbiddenException("magic link requires manage-users");
+      }
     }
 
     ClientModel client = session.clients().getClientByClientId(realm, rep.getClientId());
@@ -63,17 +63,18 @@ public final class MagicLinkResource extends AbstractAdminResource {
       throw new BadRequestException(
           String.format("redirectUri %s disallowed by client.", rep.getRedirectUri()));
 
-    // previous lookup failed, permission to manage all users is verified, so try to create the user now
-    if (user == null)
-    {
-        user = MagicLink.getOrCreate(
-                session,
-                realm,
-                emailOrUsername,
-                true,
-                rep.isUpdateProfile(),
-                rep.isUpdatePassword(),
-                MagicLink.registerEvent(event, MAGIC_LINK));
+    // previous lookup failed, permission to manage all users is verified, so try to create the user
+    // now
+    if (user == null) {
+      user =
+          MagicLink.getOrCreate(
+              session,
+              realm,
+              emailOrUsername,
+              true,
+              rep.isUpdateProfile(),
+              rep.isUpdatePassword(),
+              MagicLink.registerEvent(event, MAGIC_LINK));
     }
 
     if (user.getEmail() == null || user.getEmail().isBlank()) {
@@ -94,6 +95,9 @@ public final class MagicLinkResource extends AbstractAdminResource {
             rep.getRememberMe(),
             rep.getActionTokenPersistent(),
             rep.getResponseMode());
+    if (Boolean.FALSE.equals(rep.getResetCredentialsOnVerify())) {
+      token.setResetCredentialsOnVerify(false);
+    }
     String link = MagicLink.linkFromActionToken(session, realm, token);
     boolean sent = false;
     if (sendEmail) {

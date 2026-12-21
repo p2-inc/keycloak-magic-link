@@ -78,11 +78,22 @@ public class LoginTokenRequest {
   private Boolean reusable = true;
 
   /**
-   * When {@code true}, {@code user.setEmailVerified(true)} is called after the token is
-   * successfully validated in the browser flow. Defaults to {@code false}.
+   * When {@code true}, the user's email is marked verified after the token is successfully
+   * validated. Defaults to {@code false}. If the email was not verified before, the user's stored
+   * credentials, identity provider links and sessions are removed first, unless {@code
+   * reset_credentials_on_verify} is {@code false}.
    */
   @JsonProperty("set_email_verified")
   private Boolean setEmailVerified = false;
+
+  /**
+   * Only used with {@code set_email_verified}. {@code true} (the default, also for an explicit
+   * {@code null}): a user whose email was not verified before loses their stored credentials,
+   * identity provider links and sessions when the token verifies it, because someone else may have
+   * set them. Send {@code false} only for users provisioned with credentials you trust.
+   */
+  @JsonProperty("reset_credentials_on_verify")
+  private Boolean resetCredentialsOnVerify = true;
 
   /**
    * When {@code true} and a different user is already logged in on the device, a confirmation

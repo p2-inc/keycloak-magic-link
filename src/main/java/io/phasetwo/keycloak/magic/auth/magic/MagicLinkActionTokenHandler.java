@@ -1,5 +1,6 @@
 package io.phasetwo.keycloak.magic.auth.magic;
 
+import io.phasetwo.keycloak.magic.MagicLink;
 import jakarta.ws.rs.core.Response;
 import lombok.extern.jbosslog.JBossLog;
 import org.keycloak.OAuth2Constants;
@@ -123,15 +124,14 @@ public final class MagicLinkActionTokenHandler
               + " not marking the current email verified.",
           token.getUserId());
     }
-    if (emailStillMatches && !user.isEmailVerified()) {
-      user.setEmailVerified(true);
-      tokenContext
-          .getEvent()
-          .clone()
-          .event(EventType.VERIFY_EMAIL)
-          .user(user)
-          .detail(Details.EMAIL, user.getEmail())
-          .success();
+    if (emailStillMatches) {
+      MagicLink.confirmEmailOwnership(
+          tokenContext.getSession(),
+          tokenContext.getRealm(),
+          user,
+          tokenContext.getEvent(),
+          authSession,
+          !Boolean.FALSE.equals(token.getResetCredentialsOnVerify()));
     }
 
     authSession.setUserSessionNote(LOGIN_METHOD, MagicLinkActionTokenHandlerFactory.PROVIDER_ID);

@@ -1,12 +1,19 @@
 package io.phasetwo.keycloak.magic.web;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasSize;
 
 import io.phasetwo.keycloak.magic.Helpers;
 import io.phasetwo.keycloak.magic.representation.LoginTokenRequest;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
 import java.util.Base64;
+import org.junit.jupiter.api.Test;
+import org.keycloak.admin.client.resource.UserResource;
+import org.keycloak.representations.idm.CredentialRepresentation;
+import org.keycloak.representations.idm.UserRepresentation;
 
 /**
  * Shared fixtures for the Direct Grant Login Token tests: a Login Token is minted via {@code POST
@@ -66,6 +73,53 @@ abstract class AbstractLoginTokenDirectGrantTest extends AbstractMagicLinkTest {
         .extract()
         .jsonPath()
         .getString("login_hint");
+  }
+
+  /**
+   * {@code set_email_verified} on a user whose email was not verified before: what the account
+   * carried until then (here a password) is removed first.
+   */
+  @Test
+  public void setEmailVerified_resetsCredentialsOfUnverifiedUser() throws Exception {
+    importRealm("/realms/direct-grant-login-token-test-setup.json");
+    UserResource user = unverifiedTestUserWithPassword();
+
+    LoginTokenRequest request = request();
+    request.setSetEmailVerified(true);
+    redeem(mint(request)).then().statusCode(200);
+
+    assertThat(user.toRepresentation().isEmailVerified(), equalTo(true));
+    assertThat(user.credentials(), hasSize(0));
+  }
+
+  /** The caller can keep the credentials of users it provisioned itself. */
+  @Test
+  public void setEmailVerified_keepsCredentialsWhenResetIsTurnedOff() throws Exception {
+    importRealm("/realms/direct-grant-login-token-test-setup.json");
+    UserResource user = unverifiedTestUserWithPassword();
+
+    LoginTokenRequest request = request();
+    request.setSetEmailVerified(true);
+    request.setResetCredentialsOnVerify(false);
+    redeem(mint(request)).then().statusCode(200);
+
+    assertThat(user.toRepresentation().isEmailVerified(), equalTo(true));
+    assertThat(user.credentials(), hasSize(1));
+  }
+
+  private UserResource unverifiedTestUserWithPassword() {
+    var users = keycloak.realm(TEST_REALM).users();
+    UserResource user = users.get(users.searchByEmail(TEST_EMAIL, true).getFirst().getId());
+    UserRepresentation rep = user.toRepresentation();
+    rep.setEmailVerified(false);
+    user.update(rep);
+    CredentialRepresentation password = new CredentialRepresentation();
+    password.setType(CredentialRepresentation.PASSWORD);
+    password.setValue("set-before-verification-1");
+    password.setTemporary(false);
+    user.resetPassword(password);
+    assertThat(user.credentials(), hasSize(1));
+    return user;
   }
 
   protected Response redeem(String loginToken) {

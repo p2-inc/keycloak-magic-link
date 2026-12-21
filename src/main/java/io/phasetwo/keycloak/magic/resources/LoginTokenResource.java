@@ -9,6 +9,7 @@ import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_MAX_USES;
 import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_REMEMBER_ME;
 import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_REUSABLE;
 import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_SEV;
+import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_SEV_RESET_CREDENTIALS;
 import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_USER_ID;
 
 import io.phasetwo.keycloak.magic.MagicLink;
@@ -178,6 +179,8 @@ public class LoginTokenResource extends AbstractAdminResource {
                   .setMaxUses(maxUses)
                   .setRememberMe(Boolean.TRUE.equals(req.getRememberMe()))
                   .setSetEmailVerified(Boolean.TRUE.equals(req.getSetEmailVerified()))
+                  .setKeepCredentialsOnVerify(
+                      Boolean.FALSE.equals(req.getResetCredentialsOnVerify()))
                   .setConfirmUserSwitch(Boolean.TRUE.equals(req.getConfirmUserSwitch())));
     }
 
@@ -206,6 +209,9 @@ public class LoginTokenResource extends AbstractAdminResource {
       }
       if (Boolean.TRUE.equals(req.getSetEmailVerified())) {
         notes.put(KEY_SEV, "true");
+      }
+      if (Boolean.FALSE.equals(req.getResetCredentialsOnVerify())) {
+        notes.put(KEY_SEV_RESET_CREDENTIALS, "false");
       }
       if (Boolean.TRUE.equals(req.getConfirmUserSwitch())) {
         notes.put(KEY_CONFIRM_USER_SWITCH, "true");

@@ -45,6 +45,8 @@ The authenticator can be configured to create a user with the given email addres
 
 ![Configure Magic Link Authenticator with options](docs/assets/magic-link-config.png)
 
+Redeeming a magic link marks the user's email as verified. The first time this happens for a user, the password and other credentials, identity provider links and sessions the account had until then are removed first. The option **Reset credentials on first email verification** (on by default) controls this; see [First email verification resets credentials](#first-email-verification-resets-credentials) before turning it off, and if you have users with a password and an unverified email.
+
 #### Built-in "magic link" flow
 
 When a realm is created, the extension adds a top-level `magic link` flow: Cookie, Identity Provider Redirector, then a `magic link forms` sub-flow holding the Magic Link execution. The flow is flagged built-in, so neither the admin console nor the Admin API can delete it. Its Magic Link execution has no config and runs with the defaults, which create a user for any unknown email address.
@@ -200,6 +202,8 @@ The authenticator can be configured to set the expiration of the authentication 
 
 When the period is exceeded the authentication flow will reset.
 
+Approving the emailed link marks the user's email as verified and, the first time, resets the account's earlier credentials as described in [First email verification resets credentials](#first-email-verification-resets-credentials). The authenticator has the same **Reset credentials on first email verification** option as the Magic Link authenticator.
+
 ![Magic Link continuation expired](docs/assets/magic-link-continuation-expiration.png)
 
 ### Customization
@@ -233,6 +237,7 @@ Parameters:
 | `state` | N | | OIDC `state` variable. |
 | `code_challenge` | N | | OIDC `code_challenge` variable (for PKCE). |
 | `remember_me` | N | false | If the user is treated as if they had checked "Remember Me" on login. Requires that it is enabled in the Realm. |
+| `reset_credentials_on_verify` | N | true | Redeeming the link marks the user's email as verified. When that happens for the first time, the user's stored credentials, identity provider links and sessions are removed first. Send `false` to keep them, for users you provisioned with credentials you trust. See [First email verification resets credentials](#first-email-verification-resets-credentials). |
 | `reusable` | N | true | If the token can be reused multiple times during its validity |
 | `response_mode` | N | query | Determines how the authorization response is returned to the client: in the URL query string (query) or in the URL fragment (fragment). SPAs should usually pass `fragment` together with a `state`; see [Using magic links with a single-page app](#using-magic-links-with-a-single-page-app-keycloak-js-oidc-client-ts-). |
 
@@ -393,7 +398,7 @@ A stateless token carries its own content, so issuing one stores nothing. Keyclo
 lt:v2.<base64url( salt[16] ‖ ciphertext ‖ tag[16] )>
 ```
 
-- The payload — user id, optional client id, expiry, optional LOA, use limit and the `remember_me` / `set_email_verified` / `confirm_user_switch` flags — is packed into a compact binary form and encrypted with **AES-GCM**. GCM is authenticated encryption: the token cannot be read *and* cannot be modified without the key. Changing a single bit makes it invalid.
+- The payload — user id, optional client id, expiry, optional LOA, use limit and the `remember_me` / `set_email_verified` / `reset_credentials_on_verify` / `confirm_user_switch` flags — is packed into a compact binary form and encrypted with **AES-GCM**. GCM is authenticated encryption: the token cannot be read *and* cannot be modified without the key. Changing a single bit makes it invalid.
 - The realm id is bound to the token as additional authenticated data. A token is only accepted by the realm that issued it.
 - **Every token is encrypted under a key of its own.** The realm key is never used for encryption directly: for each token a fresh 16-byte random salt is drawn, and `HMAC-SHA512(realm key, salt)` yields the AES key and nonce for that token alone. AES-GCM limits how many messages a single key may encrypt (about 4 billion with random nonces); with one key per token that limit is never approached, so the realm key does not need to be rotated because of the number of tokens issued.
 - The salt doubles as the token's identity for use counting (`lt:used:{salt}`), so no separate id is needed.
@@ -491,7 +496,8 @@ Requires `manage-users` role (same as `/magic-link`).
 | `force_create` | N | false | Create the user if they do not exist (email only). |
 | `max_uses` | N | | How often the token may be redeemed within its validity window: `0` = unlimited, `1` = single use, up to `10`. Values outside `0`–`10` are rejected with `400`. When omitted, `reusable` decides; with neither field sent the token is unlimited. A token whose uses are exhausted is treated like an expired one. |
 | `reusable` | N | true | Legacy form of `max_uses`, still accepted: `true` = unlimited, `false` (or an explicit `null`) = single use. Ignored when `max_uses` is set. |
-| `set_email_verified` | N | false | When `true`, marks the user's email as verified after the token is successfully validated. |
+| `set_email_verified` | N | false | When `true`, marks the user's email as verified after the token is successfully validated. If the email was not verified before, the user's stored credentials, identity provider links and sessions are removed first, see `reset_credentials_on_verify`. |
+| `reset_credentials_on_verify` | N | true | Only used with `set_email_verified`. Send `false` to verify the email without removing what was on the account before, for users you provisioned with credentials you trust. See [First email verification resets credentials](#first-email-verification-resets-credentials). |
 | `confirm_user_switch` | N | false | Controls behaviour when a different user is already logged in on the device. When `false` (default), the existing session is silently logged out and the login token is processed automatically. When `true`, a confirmation screen is shown asking the user to approve the logout before continuing. The execution option **Always confirm user switch** shows that screen for every token, see [User-switch behaviour](#user-switch-behaviour). |
 
 *One of `user_id`, `email`, or `username` is required. `user_id` takes precedence if multiple are provided.
@@ -651,6 +657,49 @@ Browser Flow
 
 There is a simple authenticator to email a 6-digit OTP to the users email address. This implementation sends the email using a theme-resources template, which you can override. It is recommended to use this in an Authentication flow following the _Username form_. An example flow looks like this:
 ![Install Email OTP Authenticator in Browser Flow](docs/assets/email-otp-authenticator.png)
+
+Entering the correct code marks the user's email as verified and, the first time, resets the account's earlier credentials as described in [First email verification resets credentials](#first-email-verification-resets-credentials). This includes the password the user may have entered one step earlier in the same flow, if their email was not verified yet. The authenticator has the same **Reset credentials on first email verification** option as the Magic Link authenticator.
+
+## First email verification resets credentials
+
+Signing in with a magic link, a magic link continuation, an email OTP or a Login Token with `set_email_verified` proves that the person signing in controls the mailbox, so the extension marks the user's email as verified. Nothing that was on the account before that moment is backed by such a proof. With self-registration, for example, anyone can create an account for an address they do not own and give it a password; if the email were simply marked verified later, that password would keep working on what is now the owner's account.
+
+When one of these logins verifies an email **for the first time**, the extension therefore first removes from the user:
+
+- every credential stored in Keycloak (password, OTP, WebAuthn/passkeys, recovery codes). Credentials held by a user federation provider such as LDAP are not touched;
+- every identity provider link;
+- every online and offline session.
+
+It then marks the email verified. A `REMOVE_CREDENTIAL` event with `reason=email_ownership_confirmed` records what was removed (`removed_credential_types`, `removed_identity_providers`, `removed_user_sessions`, `removed_offline_sessions`), followed by a `VERIFY_EMAIL` event. No `UPDATE_PASSWORD` required action is added; the user can set a new password later.
+
+Nothing happens to a user whose email is already verified, and a user without credentials, links and sessions (which includes every user the extension creates itself) is verified with no other change and no extra event.
+
+### Logins already in progress
+
+A browser login that got past its password check before the reset and is still waiting, typically on Keycloak's "verify your email" page, is not a session yet, so removing sessions does not reach it. Keycloak lets such a login through as soon as the email is verified. The extension therefore ships a required action, **Reject logins from before a credential reset** (`ext-magic-stale-login-guard`), that fails such a login when it continues: the browser is sent back to the application with `error=access_denied`, and a `LOGIN_ERROR` event with `reason=authenticated_before_credential_reset` is recorded. The login that proved control of the mailbox is never affected, and a login started after the reset works as usual.
+
+The required action is never assigned to a user and never shows a page. It has to be registered and enabled in the realm (Authentication → Required actions):
+
+- The extension registers it, enabled, the first time one of the logins above runs in a realm. You can also register it yourself beforehand.
+- If you disable it, the extension leaves it disabled, and logins in progress are no longer checked. If you delete it, it is registered again.
+- Keep it first in the list. It is registered with priority 0 so that a login it rejects is not offered another required action first.
+
+Two side effects while it is enabled, for all users of the realm: a login that takes longer than 12 hours from authenticating to completing (longer if the realm's login timeouts are longer) is rejected, and a login of the same user that authenticates within 5 seconds after a reset is rejected as well and has to be started again.
+
+### Turning it off
+
+Keycloak records nothing that tells a self-registered user from a provisioned one. **If you import or provision users with passwords (or other credentials) and `emailVerified=false`, those users lose their password the first time they sign in with one of these methods.** The same applies to users who first signed in through an identity provider that does not vouch for the email. To keep such credentials, either mark the emails as verified when you provision the users, or turn the reset off where you trust what is already on the account:
+
+| Path | Setting | Default |
+| ----- | ----- | ----- |
+| Magic Link, Magic Link continuation and Email OTP authenticators | Authenticator option **Reset credentials on first email verification** (`ext-magic-reset-credentials-on-verify`) | on |
+| `POST /magic-link` | Request field `reset_credentials_on_verify` | `true` |
+| `POST /login-token` with `set_email_verified` | Request field `reset_credentials_on_verify` | `true` |
+
+With the reset off the email is still marked verified, and everything that was set on the account before stays valid. Only turn it off if unverified accounts cannot be created or modified by the users themselves (no self-registration that accepts a password before verification, no untrusted identity provider), or if you accept that risk.
+
+The setting travels with the link: a magic link carries it in its signed token, a continuation login keeps it in its authentication session, a Login Token carries it in its stored or encrypted content. Links issued before an upgrade to this version reset.
+
 
 ## Account Activation
 

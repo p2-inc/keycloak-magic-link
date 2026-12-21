@@ -41,6 +41,7 @@ class StatelessLoginTokenTest {
         .setMaxUses(3)
         .setRememberMe(true)
         .setSetEmailVerified(true)
+        .setKeepCredentialsOnVerify(true)
         .setConfirmUserSwitch(true);
   }
 
@@ -60,6 +61,8 @@ class StatelessLoginTokenTest {
     assertEquals(3, opened.getMaxUses());
     assertTrue(opened.isRememberMe());
     assertTrue(opened.isSetEmailVerified());
+    assertTrue(opened.isKeepCredentialsOnVerify());
+    assertEquals("false", opened.toNotes().get(LoginToken.KEY_SEV_RESET_CREDENTIALS));
     assertTrue(opened.isConfirmUserSwitch());
   }
 
@@ -78,6 +81,8 @@ class StatelessLoginTokenTest {
     assertEquals(0, opened.getMaxUses());
     assertFalse(opened.isRememberMe());
     assertFalse(opened.isSetEmailVerified());
+    assertFalse(opened.isKeepCredentialsOnVerify());
+    assertFalse(opened.toNotes().containsKey(LoginToken.KEY_SEV_RESET_CREDENTIALS));
     assertFalse(opened.isConfirmUserSwitch());
   }
 

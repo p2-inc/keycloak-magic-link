@@ -37,6 +37,13 @@ public class LoginToken {
   public static final String KEY_SEV = "sev";
 
   /**
+   * Only read together with {@link #KEY_SEV}. {@code "false"} when the token was minted with
+   * {@code reset_credentials_on_verify=false}: the email is marked verified without removing the
+   * user's credentials, identity provider links and sessions first. Absent means reset.
+   */
+  public static final String KEY_SEV_RESET_CREDENTIALS = "sevReset";
+
+  /**
    * When {@code "true"}, show the user-switch confirmation form instead of performing an automatic
    * logout. Default (absent / {@code "false"}) is auto-logout.
    */

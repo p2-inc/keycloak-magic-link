@@ -6,6 +6,7 @@ import static org.keycloak.models.utils.KeycloakModelUtils.findUserByNameOrEmail
 import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Maps;
+import io.phasetwo.keycloak.magic.auth.StaleLoginGuard;
 import io.phasetwo.keycloak.magic.auth.magic.MagicLinkActionToken;
 import io.phasetwo.keycloak.magic.auth.magic.MagicLinkAuthenticatorFactory;
 import io.phasetwo.keycloak.magic.auth.magic.continuation.MagicLinkContinuationActionToken;
@@ -16,6 +17,7 @@ import jakarta.ws.rs.core.UriInfo;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -25,6 +27,7 @@ import org.keycloak.authentication.AuthenticationFlowContext;
 import org.keycloak.authentication.Authenticator;
 import org.keycloak.authentication.actiontoken.DefaultActionToken;
 import org.keycloak.common.util.Time;
+import org.keycloak.credential.CredentialModel;
 import org.keycloak.email.EmailException;
 import org.keycloak.email.EmailTemplateProvider;
 import org.keycloak.events.Details;
@@ -34,14 +37,17 @@ import org.keycloak.models.AuthenticationExecutionModel;
 import org.keycloak.models.AuthenticationFlowModel;
 import org.keycloak.models.ClientModel;
 import org.keycloak.models.Constants;
+import org.keycloak.models.FederatedIdentityModel;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.KeycloakSessionFactory;
 import org.keycloak.models.KeycloakSessionTask;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
+import org.keycloak.models.UserSessionModel;
 import org.keycloak.models.utils.KeycloakModelUtils;
 import org.keycloak.protocol.oidc.OIDCLoginProtocol;
 import org.keycloak.protocol.oidc.utils.RedirectUtils;
+import org.keycloak.provider.ProviderConfigProperty;
 import org.keycloak.provider.ProviderFactory;
 import org.keycloak.services.Urls;
 import org.keycloak.services.resources.LoginActionsService;
@@ -62,6 +68,155 @@ public final class MagicLink {
       "ext-magic-create-nonexistent-user";
   public static final String EMAIL_OTP_SUBJECT_WITH_CODE_CONFIG_PROPERTY =
       "ext-magic-email-otp-subject-with-code";
+
+  /**
+   * Authenticator option, default {@code true}: when an email is verified for the first time,
+   * first remove everything that could have been attached to the account before its owner proved
+   * control of the address. See {@link #confirmEmailOwnership}.
+   */
+  public static final String RESET_CREDENTIALS_ON_VERIFY_CONFIG_PROPERTY =
+      "ext-magic-reset-credentials-on-verify";
+
+  /** {@link Details#REASON} of the event emitted when an account is reset before verification. */
+  public static final String REASON_EMAIL_OWNERSHIP_CONFIRMED = "email_ownership_confirmed";
+
+  public static final String DETAIL_REMOVED_CREDENTIAL_TYPES = "removed_credential_types";
+  public static final String DETAIL_REMOVED_IDENTITY_PROVIDERS = "removed_identity_providers";
+  public static final String DETAIL_REMOVED_USER_SESSIONS = "removed_user_sessions";
+  public static final String DETAIL_REMOVED_OFFLINE_SESSIONS = "removed_offline_sessions";
+
+  /** The admin-console definition of {@link #RESET_CREDENTIALS_ON_VERIFY_CONFIG_PROPERTY}. */
+  public static ProviderConfigProperty resetCredentialsOnVerifyProperty() {
+    ProviderConfigProperty property = new ProviderConfigProperty();
+    property.setType(ProviderConfigProperty.BOOLEAN_TYPE);
+    property.setName(RESET_CREDENTIALS_ON_VERIFY_CONFIG_PROPERTY);
+    property.setLabel("Reset credentials on first email verification");
+    property.setHelpText(
+        "When this login verifies the user's email for the first time, first remove the user's"
+            + " password and other stored credentials, identity provider links and sessions. They"
+            + " were set before anyone proved control of the address, possibly by someone else."
+            + " Turn off only if unverified users are provisioned with credentials you trust (for"
+            + " example migrated users with imported passwords).");
+    property.setDefaultValue(true);
+    return property;
+  }
+
+  /**
+   * Marks the user's email as verified because the current login proved control of the address.
+   * This is the only place the extension confers "verified"; callers keep their own check that the
+   * proof was for the address the account has now.
+   *
+   * <p>Does nothing when the email is already verified. Otherwise everything attached to the
+   * account so far was put there before its owner was known: anyone can register an account for an
+   * address they do not control and give it a password. Unless {@code resetCredentials} is {@code
+   * false}, the account is therefore stripped before it is verified:
+   *
+   * <ul>
+   *   <li>every credential stored by Keycloak (password, OTP, WebAuthn, recovery codes).
+   *       Credentials held by a user federation provider such as LDAP are not touched;
+   *   <li>every identity provider link;
+   *   <li>every online and offline session.
+   * </ul>
+   *
+   * <p>No {@code UPDATE_PASSWORD} is added to the user: a required action on the user is offered to
+   * every session of that user, including one opened with the credential just removed.
+   *
+   * <p>A browser login that passed its credential check before the reset and is waiting on a
+   * required action is not reached by the removal. {@link StaleLoginGuard} fails it when it
+   * continues; this method records the reset for it, marks {@code provingSession} as exempt and
+   * makes sure the guard is registered in the realm.
+   *
+   * <p>Emits a {@code REMOVE_CREDENTIAL} event listing what was removed (only when something was)
+   * and a {@code VERIFY_EMAIL} event, both cloned from {@code event}.
+   *
+   * @param provingSession the authentication session of the login that proved control of the
+   *     mailbox
+   * @param resetCredentials {@code false} only verifies; for realms that provision unverified users
+   *     with credentials they trust
+   * @return {@code true} if the email was not verified before
+   */
+  public static boolean confirmEmailOwnership(
+      KeycloakSession session,
+      RealmModel realm,
+      UserModel user,
+      EventBuilder event,
+      AuthenticationSessionModel provingSession,
+      boolean resetCredentials) {
+    StaleLoginGuard.ensureRegistered(session, realm);
+    StaleLoginGuard.markProven(provingSession, user);
+    if (user.isEmailVerified()) {
+      return false;
+    }
+    if (resetCredentials) {
+      resetUnprovenAccount(session, realm, user, event);
+    }
+    user.setEmailVerified(true);
+    event
+        .clone()
+        .event(EventType.VERIFY_EMAIL)
+        .user(user)
+        .detail(Details.EMAIL, user.getEmail())
+        .success();
+    return true;
+  }
+
+  private static void resetUnprovenAccount(
+      KeycloakSession session, RealmModel realm, UserModel user, EventBuilder event) {
+    // Stored credentials only: for a federated user these are the ones Keycloak keeps itself, the
+    // user storage provider's own (an LDAP password) are not in this stream.
+    List<CredentialModel> credentials =
+        user.credentialManager().getStoredCredentialsStream().collect(Collectors.toList());
+    credentials.forEach(c -> user.credentialManager().removeStoredCredentialById(c.getId()));
+
+    List<String> identityProviders =
+        session
+            .users()
+            .getFederatedIdentitiesStream(realm, user)
+            .map(FederatedIdentityModel::getIdentityProvider)
+            .collect(Collectors.toList());
+    identityProviders.forEach(idp -> session.users().removeFederatedIdentity(realm, user, idp));
+
+    // removeUserSessions(realm, user) covers online sessions only.
+    long userSessions = session.sessions().getUserSessionsStream(realm, user).count();
+    if (userSessions > 0) {
+      session.sessions().removeUserSessions(realm, user);
+    }
+    List<UserSessionModel> offlineSessions =
+        session.sessions().getOfflineUserSessionsStream(realm, user).collect(Collectors.toList());
+    offlineSessions.forEach(s -> session.sessions().removeOfflineUserSession(realm, s));
+
+    if (credentials.isEmpty()
+        && identityProviders.isEmpty()
+        && userSessions == 0
+        && offlineSessions.isEmpty()) {
+      return;
+    }
+
+    StaleLoginGuard.recordReset(session, realm, user);
+
+    String credentialTypes =
+        credentials.stream()
+            .map(CredentialModel::getType)
+            .filter(Objects::nonNull)
+            .sorted()
+            .collect(Collectors.joining(","));
+    String providers = identityProviders.stream().sorted().collect(Collectors.joining(","));
+    log.infof(
+        "Email of user %s verified for the first time; removed what was set before: credentials"
+            + " [%s], identity provider links [%s], %d session(s), %d offline session(s)",
+        user.getId(), credentialTypes, providers, userSessions, offlineSessions.size());
+    event
+        .clone()
+        .event(EventType.REMOVE_CREDENTIAL)
+        .user(user)
+        .detail(Details.REASON, REASON_EMAIL_OWNERSHIP_CONFIRMED)
+        .detail(Details.EMAIL, user.getEmail())
+        .detail(DETAIL_REMOVED_CREDENTIAL_TYPES, credentialTypes)
+        .detail(DETAIL_REMOVED_IDENTITY_PROVIDERS, providers)
+        .detail(DETAIL_REMOVED_USER_SESSIONS, String.valueOf(userSessions))
+        .detail(DETAIL_REMOVED_OFFLINE_SESSIONS, String.valueOf(offlineSessions.size()))
+        .success();
+  }
 
   public static Consumer<UserModel> registerEvent(
       final EventBuilder event, String authenticatorName) {

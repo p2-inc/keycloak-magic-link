@@ -3,6 +3,7 @@ package io.phasetwo.keycloak.magic.auth.magic.continuation;
 import static io.phasetwo.keycloak.magic.auth.util.MagicLinkConstants.AUTH_SESSION_ID;
 import static io.phasetwo.keycloak.magic.auth.util.MagicLinkConstants.SESSION_CONFIRMED;
 
+import io.phasetwo.keycloak.magic.MagicLink;
 import io.phasetwo.keycloak.magic.auth.model.MagicLinkContinuationBean;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.FormParam;
@@ -18,6 +19,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.Map;
 import lombok.extern.jbosslog.JBossLog;
+import org.keycloak.events.EventBuilder;
 import org.keycloak.forms.login.LoginFormsProvider;
 import org.keycloak.models.ClientModel;
 import org.keycloak.models.KeycloakSession;
@@ -42,6 +44,13 @@ import org.keycloak.sessions.RootAuthenticationSessionModel;
 public class MagicLinkContinuationStatusProvider implements RealmResourceProvider {
   public static final String AUTH_NOTE_STATE = "MLC_STATE";
   public static final String AUTH_NOTE_MINTED_EMAIL = "MLC_MINTED_EMAIL";
+
+  /**
+   * {@code "false"} when the authenticator that sent the link has "Reset credentials on first email
+   * verification" turned off. Absent (a session started by an older version) means reset.
+   */
+  public static final String AUTH_NOTE_RESET_CREDENTIALS = "MLC_RESET_CREDENTIALS";
+
   public static final String STATE_PENDING = "pending";
   public static final String STATE_CONFIRMED = "confirmed";
   public static final String STATE_EXPIRED = "expired";
@@ -150,7 +159,13 @@ public class MagicLinkContinuationStatusProvider implements RealmResourceProvide
           mintedForEmail == null
               || (user.getEmail() != null && mintedForEmail.equalsIgnoreCase(user.getEmail()));
       if (emailStillMatches) {
-        user.setEmailVerified(true);
+        MagicLink.confirmEmailOwnership(
+            session,
+            realm,
+            user,
+            new EventBuilder(realm, session, session.getContext().getConnection()).client(client),
+            authFlow,
+            !"false".equalsIgnoreCase(authFlow.getAuthNote(AUTH_NOTE_RESET_CREDENTIALS)));
       } else {
         log.warnf(
             "[MLC] confirm: link for user %s was minted for a different email than the account now"

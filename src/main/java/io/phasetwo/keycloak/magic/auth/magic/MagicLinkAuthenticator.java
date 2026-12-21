@@ -129,6 +129,9 @@ public final class MagicLinkAuthenticator extends UsernamePasswordForm {
             rememberMe(context),
             context.getAuthenticationSession(),
             config.isTokenPersistent());
+    if (!config.isResetCredentialsOnVerify()) {
+      token.setResetCredentialsOnVerify(false);
+    }
     String link = MagicLink.linkFromActionToken(context.getSession(), context.getRealm(), token);
     boolean sent = customization.sendMagicLinkEmail(context.getSession(), user, link, config);
     log.debugf("sent email to %s? %b. Link? %s", user.getEmail(), sent, link);

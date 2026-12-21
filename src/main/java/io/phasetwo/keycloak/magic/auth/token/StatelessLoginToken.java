@@ -7,6 +7,7 @@ import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_LOA;
 import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_MAX_USES;
 import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_REMEMBER_ME;
 import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_SEV;
+import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_SEV_RESET_CREDENTIALS;
 import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_USER_ID;
 
 import java.io.ByteArrayOutputStream;
@@ -93,6 +94,10 @@ public final class StatelessLoginToken {
   private static final int FLAG_HAS_CLIENT = 1 << 4;
   private static final int FLAG_USER_ID_IS_UUID = 1 << 5;
 
+  // Set means "do not reset", so a token sealed before this flag existed resets, and a node that
+  // predates the flag ignores it.
+  private static final int FLAG_KEEP_CREDENTIALS_ON_VERIFY = 1 << 6;
+
   private static final long MAX_EXPIRY = 0xFFFFFFFFL;
   private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -108,6 +113,7 @@ public final class StatelessLoginToken {
     private int maxUses;
     private boolean rememberMe;
     private boolean setEmailVerified;
+    private boolean keepCredentialsOnVerify;
     private boolean confirmUserSwitch;
     private String useId;
 
@@ -186,6 +192,19 @@ public final class StatelessLoginToken {
       return this;
     }
 
+    /**
+     * With {@link #isSetEmailVerified()}: verify the email without first removing the user's
+     * credentials, identity provider links and sessions.
+     */
+    public boolean isKeepCredentialsOnVerify() {
+      return keepCredentialsOnVerify;
+    }
+
+    public Payload setKeepCredentialsOnVerify(boolean keepCredentialsOnVerify) {
+      this.keepCredentialsOnVerify = keepCredentialsOnVerify;
+      return this;
+    }
+
     public boolean isConfirmUserSwitch() {
       return confirmUserSwitch;
     }
@@ -223,6 +242,9 @@ public final class StatelessLoginToken {
       }
       if (setEmailVerified) {
         notes.put(KEY_SEV, "true");
+      }
+      if (keepCredentialsOnVerify) {
+        notes.put(KEY_SEV_RESET_CREDENTIALS, "false");
       }
       if (confirmUserSwitch) {
         notes.put(KEY_CONFIRM_USER_SWITCH, "true");
@@ -383,6 +405,7 @@ public final class StatelessLoginToken {
     int flags = 0;
     if (p.rememberMe) flags |= FLAG_REMEMBER_ME;
     if (p.setEmailVerified) flags |= FLAG_SET_EMAIL_VERIFIED;
+    if (p.keepCredentialsOnVerify) flags |= FLAG_KEEP_CREDENTIALS_ON_VERIFY;
     if (p.confirmUserSwitch) flags |= FLAG_CONFIRM_USER_SWITCH;
     if (p.loa != null) flags |= FLAG_HAS_LOA;
     if (p.clientId != null) flags |= FLAG_HAS_CLIENT;
@@ -436,6 +459,7 @@ public final class StatelessLoginToken {
     }
     p.rememberMe = (flags & FLAG_REMEMBER_ME) != 0;
     p.setEmailVerified = (flags & FLAG_SET_EMAIL_VERIFIED) != 0;
+    p.keepCredentialsOnVerify = (flags & FLAG_KEEP_CREDENTIALS_ON_VERIFY) != 0;
     p.confirmUserSwitch = (flags & FLAG_CONFIRM_USER_SWITCH) != 0;
     return p;
   }

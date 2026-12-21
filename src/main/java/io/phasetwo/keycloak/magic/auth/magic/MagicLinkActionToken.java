@@ -18,6 +18,7 @@ public final class MagicLinkActionToken extends DefaultActionToken {
   private static final String JSON_FIELD_REUSABLE = "ru";
   private static final String JSON_FIELD_RESPONSE_MODE = "rm";
   private static final String JSON_FIELD_EMAIL = "eml";
+  private static final String JSON_FIELD_RESET_CREDENTIALS_ON_VERIFY = "rcv";
 
   @JsonProperty(value = JSON_FIELD_REDIRECT_URI)
   private String redirectUri;
@@ -53,6 +54,13 @@ public final class MagicLinkActionToken extends DefaultActionToken {
    */
   @JsonProperty(value = JSON_FIELD_EMAIL)
   private String email;
+
+  /**
+   * {@code false} when the link was minted with "Reset credentials on first email verification"
+   * turned off. Null (the default, and every token minted before this field existed) means reset.
+   */
+  @JsonProperty(value = JSON_FIELD_RESET_CREDENTIALS_ON_VERIFY)
+  private Boolean resetCredentialsOnVerify;
 
   public MagicLinkActionToken(
       String userId, int absoluteExpirationInSecs, String clientId, String redirectUri) {
@@ -214,5 +222,13 @@ public final class MagicLinkActionToken extends DefaultActionToken {
 
   public void setEmail(String value) {
     this.email = value;
+  }
+
+  public Boolean getResetCredentialsOnVerify() {
+    return this.resetCredentialsOnVerify;
+  }
+
+  public void setResetCredentialsOnVerify(Boolean value) {
+    this.resetCredentialsOnVerify = value;
   }
 }

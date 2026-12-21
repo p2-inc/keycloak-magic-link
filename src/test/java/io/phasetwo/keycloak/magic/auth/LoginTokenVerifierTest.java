@@ -25,6 +25,7 @@ import org.keycloak.authentication.AuthenticationFlowError;
 import org.keycloak.cookie.CookieType;
 import org.keycloak.events.Details;
 import org.keycloak.models.Constants;
+import org.keycloak.models.SubjectCredentialManager;
 import org.keycloak.models.UserModel;
 import org.keycloak.protocol.oidc.OIDCLoginProtocol;
 import org.mockito.ArgumentCaptor;
@@ -186,6 +187,47 @@ class LoginTokenVerifierTest {
     verifier.authenticate(flow.context);
 
     verify(alice).setEmailVerified(true);
+    verify(alice).removeRequiredAction(UserModel.RequiredAction.VERIFY_EMAIL.name());
+  }
+
+  @Test
+  void setEmailVerifiedRemovesCredentialsStoredBeforeTheFirstVerification() {
+    SubjectCredentialManager credentials = flow.withStoredPassword(alice, "password-id");
+    flow.token(alice).put(LoginToken.KEY_SEV, "true");
+    flow.loginHint(TOKEN_ID);
+
+    verifier.authenticate(flow.context);
+
+    verify(credentials).removeStoredCredentialById("password-id");
+    verify(alice).setEmailVerified(true);
+    verify(alice, never()).addRequiredAction(UserModel.RequiredAction.UPDATE_PASSWORD);
+  }
+
+  @Test
+  void setEmailVerifiedKeepsCredentialsWhenTheTokenSaysSo() {
+    SubjectCredentialManager credentials = flow.withStoredPassword(alice, "password-id");
+    Map<String, String> notes = flow.token(alice);
+    notes.put(LoginToken.KEY_SEV, "true");
+    notes.put(LoginToken.KEY_SEV_RESET_CREDENTIALS, "false");
+    flow.loginHint(TOKEN_ID);
+
+    verifier.authenticate(flow.context);
+
+    verify(credentials, never()).removeStoredCredentialById(any());
+    verify(alice).setEmailVerified(true);
+  }
+
+  @Test
+  void setEmailVerifiedLeavesAnAlreadyVerifiedUserAlone() {
+    SubjectCredentialManager credentials = flow.withStoredPassword(alice, "password-id");
+    when(alice.isEmailVerified()).thenReturn(true);
+    flow.token(alice).put(LoginToken.KEY_SEV, "true");
+    flow.loginHint(TOKEN_ID);
+
+    verifier.authenticate(flow.context);
+
+    verify(credentials, never()).removeStoredCredentialById(any());
+    verify(alice, never()).setEmailVerified(true);
     verify(alice).removeRequiredAction(UserModel.RequiredAction.VERIFY_EMAIL.name());
   }
 

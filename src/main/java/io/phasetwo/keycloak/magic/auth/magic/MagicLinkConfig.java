@@ -1,8 +1,10 @@
 package io.phasetwo.keycloak.magic.auth.magic;
 
 import static io.phasetwo.keycloak.magic.MagicLink.CREATE_NONEXISTENT_USER_CONFIG_PROPERTY;
+import static io.phasetwo.keycloak.magic.MagicLink.RESET_CREDENTIALS_ON_VERIFY_CONFIG_PROPERTY;
 
 import com.google.common.base.Strings;
+import io.phasetwo.keycloak.magic.MagicLink;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
@@ -78,7 +80,8 @@ public final class MagicLinkConfig {
           UPDATE_PROFILE_PROPERTY,
           UPDATE_PASSWORD_PROPERTY,
           TOKEN_PERSISTENT_PROPERTY,
-          TOKEN_LIFESPAN_PROPERTY);
+          TOKEN_LIFESPAN_PROPERTY,
+          MagicLink.resetCredentialsOnVerifyProperty());
 
   private final Map<String, String> config;
 
@@ -111,6 +114,14 @@ public final class MagicLinkConfig {
    */
   public boolean isTokenPersistent() {
     return getBoolean(ACTION_TOKEN_PERSISTENT_CONFIG_PROPERTY, true);
+  }
+
+  /**
+   * Whether the first verification of the user's email removes the credentials, identity provider
+   * links and sessions the account had before. Defaults to {@code true}.
+   */
+  public boolean isResetCredentialsOnVerify() {
+    return getBoolean(RESET_CREDENTIALS_ON_VERIFY_CONFIG_PROPERTY, true);
   }
 
   /** Token validity in seconds, empty if not configured (caller uses default). */

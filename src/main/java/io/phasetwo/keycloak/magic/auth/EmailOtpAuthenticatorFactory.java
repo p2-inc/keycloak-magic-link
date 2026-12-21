@@ -4,6 +4,7 @@ import static io.phasetwo.keycloak.magic.MagicLink.CREATE_NONEXISTENT_USER_CONFI
 import static io.phasetwo.keycloak.magic.MagicLink.EMAIL_OTP_SUBJECT_WITH_CODE_CONFIG_PROPERTY;
 
 import com.google.auto.service.AutoService;
+import io.phasetwo.keycloak.magic.MagicLink;
 import java.util.List;
 import lombok.extern.jbosslog.JBossLog;
 import org.keycloak.Config;
@@ -95,7 +96,8 @@ public class EmailOtpAuthenticatorFactory implements AuthenticatorFactory {
             + " invalidated and the login must start over. 0 disables the cap. Default 3.");
     maxAttempts.setDefaultValue(String.valueOf(EmailOtpAuthenticator.DEFAULT_MAX_OTP_ATTEMPTS));
 
-    return List.of(createUser, subjectWithCode, maxAttempts);
+    return List.of(
+        createUser, subjectWithCode, maxAttempts, MagicLink.resetCredentialsOnVerifyProperty());
   }
 
   @Override

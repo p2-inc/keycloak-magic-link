@@ -1,0 +1,365 @@
+{
+  "realm": "ownership-test-realm",
+  "displayName": "Ownership Test Realm",
+  "enabled": true,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "verifyEmail": true,
+  "loginWithEmailAllowed": true,
+  "eventsEnabled": true,
+  "browserFlow": "browser",
+  "smtpServer": {
+    "host": "mailhog",
+    "port": "1025",
+    "from": "noreply@phasetwo.io",
+    "auth": "true",
+    "user": "username",
+    "password": "password"
+  },
+  "users": [
+    {
+      "username": "verified@phasetwo.io",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "verified@phasetwo.io",
+      "firstName": "Already",
+      "lastName": "Verified",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "known-password-1",
+          "temporary": false
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "ownership-test-client",
+      "name": "Ownership Test Client",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost/callback"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "protocol": "openid-connect"
+    }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "ownership-magic",
+      "description": "cookie, then ext-magic-form",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 1,
+          "flowAlias": "ownership-magic forms",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "ownership-magic forms",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "ext-magic-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "ownership-magic-config"
+        }
+      ]
+    },
+    {
+      "alias": "ownership-magic-keep",
+      "description": "cookie, then ext-magic-form",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 1,
+          "flowAlias": "ownership-magic-keep forms",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "ownership-magic-keep forms",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "ext-magic-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "ownership-magic-keep-config"
+        }
+      ]
+    },
+    {
+      "alias": "ownership-otp",
+      "description": "cookie, then auth-username-form, ext-email-otp",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 1,
+          "flowAlias": "ownership-otp forms",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "ownership-otp forms",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-username-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "ext-email-otp",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 1,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "ownership-otp-config"
+        }
+      ]
+    },
+    {
+      "alias": "ownership-otp-keep",
+      "description": "cookie, then auth-username-form, ext-email-otp",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 1,
+          "flowAlias": "ownership-otp-keep forms",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "ownership-otp-keep forms",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-username-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "ext-email-otp",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 1,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "ownership-otp-keep-config"
+        }
+      ]
+    },
+    {
+      "alias": "ownership-continuation",
+      "description": "cookie, then magic-link-continuation-form",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 1,
+          "flowAlias": "ownership-continuation forms",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "ownership-continuation forms",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "magic-link-continuation-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "ownership-continuation-config"
+        }
+      ]
+    },
+    {
+      "alias": "ownership-continuation-keep",
+      "description": "cookie, then magic-link-continuation-form",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 1,
+          "flowAlias": "ownership-continuation-keep forms",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "ownership-continuation-keep forms",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "magic-link-continuation-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "ownership-continuation-keep-config"
+        }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "ownership-magic-config",
+      "config": {
+        "ext-magic-create-nonexistent-user": "true"
+      }
+    },
+    {
+      "alias": "ownership-magic-keep-config",
+      "config": {
+        "ext-magic-create-nonexistent-user": "true",
+        "ext-magic-reset-credentials-on-verify": "false"
+      }
+    },
+    {
+      "alias": "ownership-otp-config",
+      "config": {
+        "ext-magic-create-nonexistent-user": "false"
+      }
+    },
+    {
+      "alias": "ownership-otp-keep-config",
+      "config": {
+        "ext-magic-create-nonexistent-user": "false",
+        "ext-magic-reset-credentials-on-verify": "false"
+      }
+    },
+    {
+      "alias": "ownership-continuation-config",
+      "config": {
+        "ext-magic-create-nonexistent-user": "false"
+      }
+    },
+    {
+      "alias": "ownership-continuation-keep-config",
+      "config": {
+        "ext-magic-create-nonexistent-user": "false",
+        "ext-magic-reset-credentials-on-verify": "false"
+      }
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "unproven-idp",
+      "providerId": "oidc",
+      "enabled": true,
+      "trustEmail": false,
+      "config": {
+        "clientId": "keycloak",
+        "clientSecret": "not-used",
+        "authorizationUrl": "http://localhost/idp/auth",
+        "tokenUrl": "http://localhost/idp/token",
+        "clientAuthMethod": "client_secret_post"
+      }
+    }
+  ]
+}

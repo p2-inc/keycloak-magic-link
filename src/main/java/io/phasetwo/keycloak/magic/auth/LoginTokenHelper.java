@@ -8,8 +8,10 @@ import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_MAX_USES;
 import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_REMEMBER_ME;
 import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_REUSABLE;
 import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_SEV;
+import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_SEV_RESET_CREDENTIALS;
 import static io.phasetwo.keycloak.magic.auth.token.LoginToken.KEY_USER_ID;
 
+import io.phasetwo.keycloak.magic.MagicLink;
 import io.phasetwo.keycloak.magic.auth.token.LoginTokenKeys;
 import io.phasetwo.keycloak.magic.auth.token.StatelessLoginToken;
 import jakarta.ws.rs.core.Response;
@@ -810,7 +812,13 @@ class LoginTokenHelper {
     context.setUser(user);
     context.getAuthenticationSession().setAuthenticatedUser(user);
     if ("true".equalsIgnoreCase(notes.get(KEY_SEV))) {
-      user.setEmailVerified(true);
+      MagicLink.confirmEmailOwnership(
+          context.getSession(),
+          context.getRealm(),
+          user,
+          context.getEvent(),
+          context.getAuthenticationSession(),
+          !"false".equalsIgnoreCase(notes.get(KEY_SEV_RESET_CREDENTIALS)));
       user.removeRequiredAction(UserModel.RequiredAction.VERIFY_EMAIL.name());
     }
 

@@ -2,6 +2,7 @@ package io.phasetwo.keycloak.magic.auth.magic.continuation;
 
 import static io.phasetwo.keycloak.magic.MagicLink.CREATE_NONEXISTENT_USER_CONFIG_PROPERTY;
 import static io.phasetwo.keycloak.magic.MagicLink.MAGIC_LINK;
+import static io.phasetwo.keycloak.magic.MagicLink.RESET_CREDENTIALS_ON_VERIFY_CONFIG_PROPERTY;
 import static io.phasetwo.keycloak.magic.auth.util.Authenticators.is;
 import static io.phasetwo.keycloak.magic.auth.util.MagicLinkConstants.AUTH_SESSION_EXP;
 import static io.phasetwo.keycloak.magic.auth.util.MagicLinkConstants.MLC_STATE;
@@ -211,6 +212,13 @@ public class MagicLinkContinuationAuthenticator extends UsernamePasswordForm {
     context
         .getAuthenticationSession()
         .setAuthNote(MagicLinkContinuationStatusProvider.AUTH_NOTE_MINTED_EMAIL, user.getEmail());
+    // The confirm endpoint has no authenticator config in scope, so it reads the setting from the
+    // waiting session, like the minted-for address.
+    context
+        .getAuthenticationSession()
+        .setAuthNote(
+            MagicLinkContinuationStatusProvider.AUTH_NOTE_RESET_CREDENTIALS,
+            String.valueOf(is(context, RESET_CREDENTIALS_ON_VERIFY_CONFIG_PROPERTY, true)));
     MagicLinkContinuationActionToken token =
         MagicLink.createExpandedActionToken(
             user, clientId, validityInSecs, context.getAuthenticationSession());

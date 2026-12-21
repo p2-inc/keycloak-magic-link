@@ -3,6 +3,7 @@ package io.phasetwo.keycloak.magic.auth;
 import static io.phasetwo.keycloak.magic.MagicLink.CREATE_NONEXISTENT_USER_CONFIG_PROPERTY;
 import static io.phasetwo.keycloak.magic.MagicLink.EMAIL_OTP;
 import static io.phasetwo.keycloak.magic.MagicLink.EMAIL_OTP_SUBJECT_WITH_CODE_CONFIG_PROPERTY;
+import static io.phasetwo.keycloak.magic.MagicLink.RESET_CREDENTIALS_ON_VERIFY_CONFIG_PROPERTY;
 import static io.phasetwo.keycloak.magic.auth.util.Authenticators.is;
 
 import com.google.common.collect.ImmutableList;
@@ -158,7 +159,13 @@ public class EmailOtpAuthenticator implements Authenticator {
     if (code != null && code.equals(authSession.getAuthNote(USER_AUTH_NOTE_OTP_CODE))) {
       authSession.removeAuthNote(USER_AUTH_NOTE_OTP_CODE);
       authSession.removeAuthNote(USER_AUTH_NOTE_OTP_ATTEMPTS);
-      authSession.getAuthenticatedUser().setEmailVerified(true);
+      MagicLink.confirmEmailOwnership(
+          context.getSession(),
+          context.getRealm(),
+          authSession.getAuthenticatedUser(),
+          context.getEvent(),
+          authSession,
+          is(context, RESET_CREDENTIALS_ON_VERIFY_CONFIG_PROPERTY, true));
       context.success();
       return;
     }
