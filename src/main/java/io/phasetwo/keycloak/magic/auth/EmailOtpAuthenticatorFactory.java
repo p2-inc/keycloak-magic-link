@@ -121,12 +121,23 @@ public class EmailOtpAuthenticatorFactory implements AuthenticatorFactory {
             + ".");
     maxResends.setDefaultValue(String.valueOf(EmailOtpAuthenticator.DEFAULT_MAX_RESENDS));
 
+    ProviderConfigProperty resendSameCode = new ProviderConfigProperty();
+    resendSameCode.setType(ProviderConfigProperty.BOOLEAN_TYPE);
+    resendSameCode.setName(EmailOtpAuthenticator.RESEND_SAME_CODE_CONFIG_PROPERTY);
+    resendSameCode.setLabel("Resend the same code");
+    resendSameCode.setHelpText(
+        "Resend emails the code already issued for this sign-in again, so the code from an"
+            + " earlier, delayed email keeps working. When off, Resend issues a new code and the"
+            + " previous one stops working.");
+    resendSameCode.setDefaultValue(false);
+
     return List.of(
         createUser,
         subjectWithCode,
         maxAttempts,
         resendCooldown,
         maxResends,
+        resendSameCode,
         MagicLink.resetCredentialsOnVerifyProperty());
   }
 

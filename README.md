@@ -667,9 +667,10 @@ The authenticator has these settings:
 | Max OTP attempts | `ext-magic-otp-max-attempts` | 3 | Wrong guesses allowed per issued code before the code is invalidated and the login must start over. 0 disables the cap. Only applies when the realm's brute-force detection is off; with it on, Keycloak's own lockout counts wrong codes instead. |
 | Resend cooldown | `ext-magic-otp-resend-cooldown` | 30 | Minimum seconds between OTP emails within one login attempt. The first email counts, so a resend right after the code was sent is refused with a message to wait. 0 disables the cooldown. |
 | Max OTP resends | `ext-magic-otp-max-resends` | 3 | New codes a user can request within one login attempt, after the first. Further requests are refused with a message to use the last code or start the sign-in over; the last code stays valid. 0 allows no resends. |
+| Resend the same code | `ext-magic-otp-resend-same-code` | off | _Resend_ emails the code already issued for this login attempt again instead of a new one, so the code from an earlier, delayed email keeps working. The resend limits apply as usual, and a resend does not reset the wrong guesses. |
 | Reset credentials on first email verification | `ext-magic-reset-credentials-on-verify` | on | See [First email verification resets credentials](#first-email-verification-resets-credentials). |
 
-The limits are kept per login attempt (authentication session). A new code gets a fresh guess budget, so without realm brute-force detection one login attempt allows at most `max attempts × (1 + max resends)` guesses, 12 with the defaults. Refreshing the page or returning to the step does not send another email; only the resend button does, within the limits. Starting a new login starts new limits, so enable the realm's brute-force detection (and rate limiting in front of Keycloak) to limit attempts across logins.
+The limits are kept per login attempt (authentication session). A new code gets a fresh guess budget, so without realm brute-force detection one login attempt allows at most `max attempts × (1 + max resends)` guesses, 12 with the defaults. With **Resend the same code** on, the code and its guess budget do not change on resend, so one login attempt allows at most `max attempts` guesses. Refreshing the page or returning to the step does not send another email; only the resend button does, within the limits. Starting a new login starts new limits, so enable the realm's brute-force detection (and rate limiting in front of Keycloak) to limit attempts across logins.
 
 Entering the correct code marks the user's email as verified and, the first time, resets the account's earlier credentials as described in [First email verification resets credentials](#first-email-verification-resets-credentials). This includes the password the user may have entered one step earlier in the same flow, if their email was not verified yet. The authenticator has the same **Reset credentials on first email verification** option as the Magic Link authenticator.
 
@@ -712,7 +713,6 @@ Keycloak records nothing that tells a self-registered user from a provisioned on
 With the reset off the email is still marked verified, and everything that was set on the account before stays valid. Only turn it off if unverified accounts cannot be created or modified by the users themselves (no self-registration that accepts a password before verification, no untrusted identity provider), or if you accept that risk.
 
 The setting travels with the link: a magic link carries it in its signed token, a continuation login keeps it in its authentication session, a Login Token carries it in its stored or encrypted content. Links issued before an upgrade to this version reset.
-
 
 ## Account Activation
 
