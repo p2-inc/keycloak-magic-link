@@ -16,13 +16,10 @@ import org.keycloak.authentication.authenticators.browser.UsernamePasswordForm;
 import org.keycloak.forms.login.LoginFormsProvider;
 import org.keycloak.models.AuthenticatorConfigModel;
 import org.keycloak.models.KeycloakSession;
-import org.keycloak.models.UserModel;
 
 @JBossLog
 public class CloudflareTurnstileUsernamePasswordAuthenticator extends UsernamePasswordForm
     implements Authenticator {
-
-  public static final String CF_VERIFY_EMAIL_ON_FAIL = "verify_email_on_captcha_fail";
 
   public CloudflareTurnstileUsernamePasswordAuthenticator(KeycloakSession session) {
     super(session);
@@ -102,18 +99,18 @@ public class CloudflareTurnstileUsernamePasswordAuthenticator extends UsernamePa
         CloudflareTurnstile.validate(
             turnstileConfig, turnstileResponse, ipAddress, context.getSession());
 
-    if (!validRecaptcha) {
-      var user = context.getUser();
-      context.getAuthenticationSession().setAuthNote(TURNSTILE_FAILED, "true");
+    recordTurnstileOutcome(context, validRecaptcha);
+  }
 
-      boolean verifyEmailOnFail =
-          Boolean.parseBoolean(
-              authenticatorConfig.getConfig().getOrDefault(CF_VERIFY_EMAIL_ON_FAIL, "false"));
-      // rudimentary MFA fallback for environments without 2FA flows; disabled by default
-      if (verifyEmailOnFail) {
-        user.setEmailVerified(false);
-        user.addRequiredAction(UserModel.RequiredAction.VERIFY_EMAIL);
-      }
+  /**
+   * Records the Turnstile verification outcome for downstream flow steps. A failure flags the
+   * authentication session so a {@link ConditionalTurnstileFailedAuthenticator} subflow can apply
+   * step-up (e.g. OTP); a pass clears nothing further. The user's email-verification state is never
+   * changed here — that state belongs to the email-ownership flow, not to a CAPTCHA result.
+   */
+  void recordTurnstileOutcome(AuthenticationFlowContext context, boolean validRecaptcha) {
+    if (!validRecaptcha) {
+      context.getAuthenticationSession().setAuthNote(TURNSTILE_FAILED, "true");
     }
   }
 
