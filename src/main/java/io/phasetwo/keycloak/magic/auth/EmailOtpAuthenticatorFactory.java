@@ -1,7 +1,7 @@
 package io.phasetwo.keycloak.magic.auth;
 
 import static io.phasetwo.keycloak.magic.MagicLink.CREATE_NONEXISTENT_USER_CONFIG_PROPERTY;
-import static io.phasetwo.keycloak.magic.MagicLink.EMAIL_OTP_SHOW_CANCEL_CONFIG_PROPERTY;
+import static io.phasetwo.keycloak.magic.MagicLink.EMAIL_OTP_CANCEL_RETURNS_TO_APP_CONFIG_PROPERTY;
 import static io.phasetwo.keycloak.magic.MagicLink.EMAIL_OTP_SUBJECT_WITH_CODE_CONFIG_PROPERTY;
 
 import com.google.auto.service.AutoService;
@@ -122,14 +122,15 @@ public class EmailOtpAuthenticatorFactory implements AuthenticatorFactory {
             + ".");
     maxResends.setDefaultValue(String.valueOf(EmailOtpAuthenticator.DEFAULT_MAX_RESENDS));
 
-    ProviderConfigProperty showCancel = new ProviderConfigProperty();
-    showCancel.setType(ProviderConfigProperty.BOOLEAN_TYPE);
-    showCancel.setName(EMAIL_OTP_SHOW_CANCEL_CONFIG_PROPERTY);
-    showCancel.setLabel("Show cancel button");
-    showCancel.setHelpText(
-        "Shows a Cancel button on the code form. Cancel ends the login and returns to the"
-            + " application with error=access_denied; it does not count as a failed attempt.");
-    showCancel.setDefaultValue(false);
+    ProviderConfigProperty cancelReturnsToApp = new ProviderConfigProperty();
+    cancelReturnsToApp.setType(ProviderConfigProperty.BOOLEAN_TYPE);
+    cancelReturnsToApp.setName(EMAIL_OTP_CANCEL_RETURNS_TO_APP_CONFIG_PROPERTY);
+    cancelReturnsToApp.setLabel("Cancel returns to application");
+    cancelReturnsToApp.setHelpText(
+        "By default the Cancel button on the code form takes the user back to the start of the"
+            + " login. Turn on to instead end the login and return to the application with"
+            + " error=access_denied.");
+    cancelReturnsToApp.setDefaultValue(false);
 
     return List.of(
         createUser,
@@ -137,7 +138,7 @@ public class EmailOtpAuthenticatorFactory implements AuthenticatorFactory {
         maxAttempts,
         resendCooldown,
         maxResends,
-        showCancel,
+        cancelReturnsToApp,
         MagicLink.resetCredentialsOnVerifyProperty());
   }
 

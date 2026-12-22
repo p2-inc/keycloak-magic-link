@@ -36,6 +36,22 @@ describe('Basic tests with the Email OTP authenticator', () => {
         cy.contains('Personal');
     });
 
+    it('Cancel on the code form takes the user back to the start of the login', () => {
+        cy.request('DELETE', mailhogBaseUrl + '/api/v1/messages');
+
+        cy.visit(emailOtpRealmLoginUri);
+        cy.get('#username').type(user1.username);
+        cy.get('#kc-login').click();
+
+        cy.contains('Enter access code');
+        cy.get('#kc-cancel').click();
+
+        // The flow restarts at the username form, still in Keycloak and without an error.
+        cy.get('#username').should('be.visible');
+        cy.contains('Enter access code').should('not.exist');
+        cy.url().should('contain', 'email-otp-realm').and('not.contain', 'error=');
+    });
+
     it('Non-existent user should be rejected at the username form and no email should be sent', () => {
         cy.request('DELETE', mailhogBaseUrl + '/api/v1/messages');
 
