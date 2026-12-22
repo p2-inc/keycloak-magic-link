@@ -2,6 +2,7 @@ package io.phasetwo.keycloak.magic.auth;
 
 import static io.phasetwo.keycloak.magic.MagicLink.CREATE_NONEXISTENT_USER_CONFIG_PROPERTY;
 import static io.phasetwo.keycloak.magic.MagicLink.EMAIL_OTP;
+import static io.phasetwo.keycloak.magic.MagicLink.EMAIL_OTP_CANCEL_RETURNS_TO_APP_CONFIG_PROPERTY;
 import static io.phasetwo.keycloak.magic.MagicLink.EMAIL_OTP_SUBJECT_WITH_CODE_CONFIG_PROPERTY;
 import static io.phasetwo.keycloak.magic.MagicLink.RESET_CREDENTIALS_ON_VERIFY_CONFIG_PROPERTY;
 import static io.phasetwo.keycloak.magic.auth.util.Authenticators.is;
@@ -49,6 +50,7 @@ public class EmailOtpAuthenticator implements Authenticator {
   public static final String MAX_RESENDS_CONFIG_PROPERTY = "ext-magic-otp-max-resends";
   public static final int DEFAULT_MAX_RESENDS = 3;
   public static final String FORM_PARAM_RESEND = "resend";
+  public static final String FORM_PARAM_CANCEL = "cancel";
 
   @Override
   public void authenticate(AuthenticationFlowContext context) {
@@ -136,6 +138,18 @@ public class EmailOtpAuthenticator implements Authenticator {
   public void action(AuthenticationFlowContext context) {
     log.debug("EmailOtpAuthenticator.action");
 
+    MultivaluedMap<String, String> formData = context.getHttpRequest().getDecodedFormParameters();
+    // Checked before the brute-force check, so a locked-out user can still back out. Never counts
+    // as a failed attempt.
+    if (formData.containsKey(FORM_PARAM_CANCEL)) {
+      if (is(context, EMAIL_OTP_CANCEL_RETURNS_TO_APP_CONFIG_PROPERTY, false)) {
+        context.cancelLogin(); // logs REJECTED_BY_USER, redirects with error=access_denied
+      } else {
+        context.resetFlow(); // back to the start of the login
+      }
+      return;
+    }
+
     UserModel user = context.getUser();
     // user may be null when the flow forwards unknown usernames here to avoid user enumeration.
     // getDisabledByBruteForceEventError() dereferences the user, so only check it when we have one.
@@ -150,7 +164,6 @@ public class EmailOtpAuthenticator implements Authenticator {
     }
 
     AuthenticationSessionModel authSession = context.getAuthenticationSession();
-    MultivaluedMap<String, String> formData = context.getHttpRequest().getDecodedFormParameters();
     if (formData.containsKey(FORM_PARAM_RESEND)) {
       resend(context);
       return;

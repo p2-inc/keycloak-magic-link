@@ -7,6 +7,11 @@ import { user1 } from "../fixtures/users";
 // while EmailOtpAuthenticatorFactory returned "alternate-auth" every failure was
 // silently discarded. The resulting counters are asserted from the Java test via
 // the admin attack-detection endpoint.
+//
+// The realm also turns on "Cancel returns to application", so the test ends by
+// pressing Cancel while locked out: it must still return to the application
+// with error=access_denied, and the Java side's exact failure count (3) shows
+// that Cancel was not counted as a failed attempt.
 describe('Email OTP failures are counted by brute force protection', () => {
     it('Three wrong codes lock the account, so even the valid code is refused', () => {
         cy.request('DELETE', mailhogBaseUrl + '/api/v1/messages');
@@ -41,6 +46,10 @@ describe('Email OTP failures are counted by brute force protection', () => {
                 cy.contains('Enter access code');
                 cy.contains('Personal').should('not.exist');
                 cy.url().should('include', 'login-actions');
+
+                cy.intercept('GET', /\/account\/?\?.*error=access_denied/).as('callback');
+                cy.get('#kc-cancel').click();
+                cy.wait('@callback');
             });
     });
 });
