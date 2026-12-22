@@ -72,17 +72,6 @@ public class CloudflareTurnstileUsernamePasswordAuthenticatorFactory
 
   @Override
   public List<ProviderConfigProperty> getConfigProperties() {
-    List<ProviderConfigProperty> props = new ArrayList<>(CloudflareTurnstile.configProperties);
-    ProviderConfigProperty prop = new ProviderConfigProperty();
-    prop.setName(CloudflareTurnstileUsernamePasswordAuthenticator.CF_VERIFY_EMAIL_ON_FAIL);
-    prop.setLabel("Verify email on CAPTCHA failure");
-    prop.setHelpText(
-        "When enabled, marks the user's email as unverified and triggers email verification if"
-            + " valid credentials are submitted but the Turnstile CAPTCHA check fails."
-            + " Disabled by default.");
-    prop.setType(ProviderConfigProperty.BOOLEAN_TYPE);
-    prop.setDefaultValue("false");
-    props.add(prop);
-    return props;
+    return new ArrayList<>(CloudflareTurnstile.configProperties);
   }
 }
