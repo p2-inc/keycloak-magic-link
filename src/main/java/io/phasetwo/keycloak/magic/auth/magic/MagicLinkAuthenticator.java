@@ -100,9 +100,7 @@ public final class MagicLinkAuthenticator extends UsernamePasswordForm {
           .detail(AbstractUsernameFormAuthenticator.ATTEMPTED_USERNAME, email)
           .event(EventType.LOGIN_ERROR)
           .error(Errors.INVALID_EMAIL);
-      context
-          .getAuthenticationSession()
-          .setAuthNote(AbstractUsernameFormAuthenticator.ATTEMPTED_USERNAME, email);
+      setAttemptedUsernameIfAbsent(context, email);
       log.debugf("user attempted to login with username/email: %s", email);
       context.forceChallenge(context.form().createForm("view-email.ftl"));
       return;
@@ -136,10 +134,24 @@ public final class MagicLinkAuthenticator extends UsernamePasswordForm {
     boolean sent = customization.sendMagicLinkEmail(context.getSession(), user, link, config);
     log.debugf("sent email to %s? %b. Link? %s", user.getEmail(), sent, link);
 
-    context
-        .getAuthenticationSession()
-        .setAuthNote(AbstractUsernameFormAuthenticator.ATTEMPTED_USERNAME, email);
+    setAttemptedUsernameIfAbsent(context, email);
     context.challenge(context.form().createForm("view-email.ftl"));
+  }
+
+  /**
+   * Keeps the attempted username a previous flow step recorded (e.g. the typed username), so a
+   * resend without a form username does not overwrite it with the resolved email address.
+   */
+  private static void setAttemptedUsernameIfAbsent(
+      AuthenticationFlowContext context, String email) {
+    if (context
+            .getAuthenticationSession()
+            .getAuthNote(AbstractUsernameFormAuthenticator.ATTEMPTED_USERNAME)
+        == null) {
+      context
+          .getAuthenticationSession()
+          .setAuthNote(AbstractUsernameFormAuthenticator.ATTEMPTED_USERNAME, email);
+    }
   }
 
   private boolean rememberMe(AuthenticationFlowContext context) {
