@@ -311,6 +311,19 @@ If you can't change how links are created, strip the stale OIDC parameters (`cod
 `session_state`, `iss`, `error`, …) from the URL before initialising the OIDC client, as the
 Keycloak consoles do ([keycloak#52462](https://github.com/keycloak/keycloak/pull/52462)).
 
+#### Magic links for the master realm
+
+The resource refuses to create links for the admin (`master`) realm by default, since such a link
+signs its user in to the server's administration. To allow them, set the provider option:
+
+```
+--spi-realm-restapi-extension--magic-link--allow-admin-realm=true
+```
+
+The environment variable is `KC_SPI_REALM_RESTAPI_EXTENSION__MAGIC_LINK__ALLOW_ADMIN_REALM=true`.
+Turn it on only when everyone who can request links in `master` (`manage-users` there) is trusted
+with that.
+
 ---
 
 ## Login Token

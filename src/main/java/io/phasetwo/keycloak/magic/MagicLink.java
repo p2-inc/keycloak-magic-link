@@ -309,6 +309,21 @@ public final class MagicLink {
     return token;
   }
 
+  /** SPI ({@code realm-restapi-extension}) and provider ({@code magic-link}) of the option below. */
+  static final String[] ADMIN_REALM_OPTION_SCOPE = {"realm-restapi-extension", "magic-link"};
+
+  /**
+   * Provider option that allows magic links for the admin ({@code master}) realm: {@code
+   * --spi-realm-restapi-extension--magic-link--allow-admin-realm=true}. Off by default. A magic
+   * link for the admin realm signs a user in to the server's administration, so turn it on only
+   * when the callers who can request links there are trusted with that.
+   */
+  static final String ALLOW_ADMIN_REALM_OPTION = "allow-admin-realm";
+
+  static boolean isAdminRealmAllowed() {
+    return Config.scope(ADMIN_REALM_OPTION_SCOPE).getBoolean(ALLOW_ADMIN_REALM_OPTION, false);
+  }
+
   public static MagicLinkActionToken createActionToken(
       UserModel user,
       String clientId,
@@ -425,9 +440,7 @@ public final class MagicLink {
     RealmModel r = session.getContext().getRealm();
     log.debugf("realm %s session.context.realm %s", realm.getName(), r.getName());
     // Because of the risk, throw an exception for master realm, unless explicitly allowed.
-    // TODO: move this switch to SPI/provider config instead of an environment variable.
-    if (Config.getAdminRealm().equals(realm.getName())
-        && !Boolean.parseBoolean(System.getenv("MAGIC_LINK_ALLOW_ADMIN_REALM"))) {
+    if (Config.getAdminRealm().equals(realm.getName()) && !isAdminRealmAllowed()) {
       throw new IllegalStateException(
           String.format("Magic links not allowed for %s realm", Config.getAdminRealm()));
     }
